@@ -62,7 +62,7 @@ jobs:
       - name: Prepare Android artifact
         run: |
           mkdir -p release-assets
-          TAG="${GITHUB_REF_NAME:-${{ inputs.tag }}}"
+          TAG=$([ "$GITHUB_REF_TYPE" = "tag" ] && echo "$GITHUB_REF_NAME" || echo "${{ inputs.tag }}")
           APK=$(find androidApp/build/outputs/apk/release -name "*.apk" | head -n 1)
           test -n "$APK" || { echo "Android APK not found" >&2; exit 1; }
           cp "$APK" "release-assets/Veloce-Android-${TAG}.apk"
@@ -177,7 +177,7 @@ jobs:
       - name: Prepare Linux artifacts
         run: |
           mkdir -p release-assets
-          TAG="${GITHUB_REF_NAME:-${{ inputs.tag }}}"
+          TAG=$([ "$GITHUB_REF_TYPE" = "tag" ] && echo "$GITHUB_REF_NAME" || echo "${{ inputs.tag }}")
           if [ "${{ inputs.only_linux_deb }}" != "true" ]; then
             cp dist/Metrolist.AppImage "release-assets/Veloce-Desktop-Linux-x64-${TAG}.AppImage"
             chmod +x "release-assets/Veloce-Desktop-Linux-x64-${TAG}.AppImage"
@@ -234,7 +234,7 @@ jobs:
       - name: Prepare macOS artifact
         run: |
           mkdir -p release-assets
-          TAG="${GITHUB_REF_NAME:-${{ inputs.tag }}}"
+          TAG=$([ "$GITHUB_REF_TYPE" = "tag" ] && echo "$GITHUB_REF_NAME" || echo "${{ inputs.tag }}")
           DMG=$(find desktopApp/build/compose/binaries -name "*.dmg" | head -n 1)
           test -n "$DMG" || { echo "macOS DMG not found" >&2; exit 1; }
           cp "$DMG" "release-assets/Veloce-Desktop-macOS-arm64-${TAG}.dmg"
@@ -265,7 +265,7 @@ jobs:
           npm run typecheck
           npm run build
           mkdir -p ../release-assets
-          TAG="${GITHUB_REF_NAME:-${{ inputs.tag }}}"
+          TAG=$([ "$GITHUB_REF_TYPE" = "tag" ] && echo "$GITHUB_REF_NAME" || echo "${{ inputs.tag }}")
           cp dist/veloce-extension-chrome.zip "../release-assets/Veloce-Extension-Chrome-${TAG}.zip"
           cp dist/veloce-extension-firefox.zip "../release-assets/Veloce-Extension-Firefox-${TAG}.zip"
 
