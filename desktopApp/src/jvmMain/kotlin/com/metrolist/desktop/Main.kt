@@ -158,6 +158,7 @@ import com.metrolist.desktop.utils.configureDesktopJvmErrorFile
 import com.metrolist.desktop.utils.configureLinuxWebKitRenderer
 import com.metrolist.desktop.utils.desktopRenderApiOverride
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
+import com.metrolist.desktop.veloce.VeloceDesktopApp
 import com.metrolist.desktop.utils.isOmarchy
 import com.metrolist.desktop.utils.openStopOmarchy
 import com.metrolist.desktop.window.DesktopContentVisibility
@@ -346,24 +347,9 @@ private fun DesktopWindowScope.AppContent(
                 !colorScheme.background.isLight()
             },
         )
-        var onboardingComplete by remember { mutableStateOf(Settings.shared.desktopOnboardingComplete) }
-        if (!onboardingComplete) {
-            DesktopOnboarding { sendCrashReports, openLogin ->
-                if (isCrashReportingAvailable()) {
-                    if (Settings.shared.desktopPendingOnboardingSentryConsent.isNotBlank()) {
-                        Settings.shared.desktopPendingOnboardingSentryConsent = sendCrashReports.toString()
-                    }
-                    Settings.shared.sentryEnabled = sendCrashReports
-                }
-                Settings.shared.desktopOnboardingComplete = true
-                applicationScope.launch(Dispatchers.IO) { SentryManager.initialize() }
-                if (openLogin) {
-                    UiState.showSignIn = true
-                    UiState.showSwitchChannel = false
-                }
-                onboardingComplete = true
-            }
-            return@MetrolistTheme
+        // Veloce Desktop handles interactive 7-step onboarding directly inside VeloceDesktopApp.
+        if (!Settings.shared.desktopOnboardingComplete) {
+            Settings.shared.desktopOnboardingComplete = true
         }
         val rootFocusRequester = remember { FocusRequester() }
         val contentFocusRequester = remember { FocusRequester() }
@@ -658,15 +644,10 @@ private fun DesktopWindowScope.AppContent(
                         ) {
                             DesktopContentVisibility(obscured = playerObscuresContent || settingsObscuresContent) {
                                 key(UiState.appRefreshKey) {
-                                    when (Settings.shared.appLayout) {
-                                        AppLayout.COMFORTABLE,
-                                        AppLayout.EXPRESS,
-                                        -> ExpressLayout(onMaximized, toggleWindowFullscreen) { rootFocusRequester.requestFocus() }
-
-                                        AppLayout.DYNAMIC,
-                                        AppLayout.FOCUSED,
-                                        -> FocusedLayout(onMaximized, toggleWindowFullscreen) { rootFocusRequester.requestFocus() }
-                                    }
+                                    VeloceDesktopApp(
+                                        onToggleWindowFullscreen = toggleWindowFullscreen,
+                                        onRequestFocus = { rootFocusRequester.requestFocus() },
+                                    )
                                 }
                             }
                         }

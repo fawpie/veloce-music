@@ -10,6 +10,7 @@ import com.metrolist.shared.db.entities.HistorySnapshot
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -447,6 +448,7 @@ suspend fun MusicDatabase.recordHistoryPlay(
     remoteAccountKey: String? = null,
 ): Long? {
     if (song.id.isBlank()) return null
+    if (source == "LOCAL" && !Settings.shared.veloceLocalStatsEnabled) return null
     return withDatabaseTransaction {
         val dao = dao()
         if (token != null && (dao.eventIdForToken(token) != null || dao.snapshotEventIdForToken(token) != null)) {

@@ -1,0 +1,18 @@
+{
+  "name": "veloce-ytmusic-extension",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Veloce Web Experience for YouTube Music — sleek 3-pane workspace, live ambience stages, word-by-word karaoke, 3D Genre Globe, and Quality Guard.",
+  "type": "module",
+  "scripts": {
+    "icons": "node scripts/generate-icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs",
+    "clean": "node -e \"import('fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\""
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.3"
+  }
+}

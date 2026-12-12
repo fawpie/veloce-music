@@ -252,6 +252,9 @@ import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.constants.modernMiniPlayerHeight
+import com.metrolist.shared.ui.theme.VeloceBackdrop
+import com.metrolist.shared.ui.theme.VeloceColorSource
+import com.metrolist.shared.ui.theme.resolveVeloceThemeState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.isHistoryPlaylistId
@@ -461,11 +464,22 @@ fun MetrolistApp(
         BlockScreenshots()
     }
 
+    val veloceAutoArtworkEnabled = Settings.shared.veloceColorSource == VeloceColorSource.ALBUM_ART_AUTO
+    val veloceCurrentSong by playbackViewModel.playerConnection.currentSong.collectAsState(initial = null)
+    val veloceIsPlaying by playbackViewModel.playerConnection.isPlaying.collectAsState()
     val artworkSeedColor =
         playbackViewModel.seedColor
             .collectAsState()
             .value
-            .takeIf { songArtworkColorsEnabled }
+            .takeIf { songArtworkColorsEnabled || veloceAutoArtworkEnabled }
+    val veloceThemeState =
+        resolveVeloceThemeState(
+            settings = Settings.shared,
+            isDark = darkTheme,
+            pureBlack = pureBlack,
+            artworkSeedColor = artworkSeedColor,
+            artworkUrl = veloceCurrentSong?.thumbnail,
+        )
     MetrolistTheme(
         darkTheme = darkTheme,
         dynamicColor = materialYouEnabled && hasDynamicColorSdk && artworkSeedColor == null,
@@ -478,6 +492,7 @@ fun MetrolistApp(
             ),
         themeColorFromArtwork = artworkSeedColor != null,
         pureBlack = pureBlack,
+        veloceThemeState = veloceThemeState,
     ) {
         val appBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
         val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
@@ -1440,13 +1455,20 @@ fun MetrolistApp(
                             LocalPlayerExpandedOrExpanding provides isPlayerExpandedOrExpanding,
                             LocalImmersiveContent provides immersiveContent,
                         ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            VeloceBackdrop(
+                                artworkUrl = veloceCurrentSong?.thumbnail,
+                                isPlaying = veloceIsPlaying,
+                                state = veloceThemeState,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                             MetrolistNavigationScaffold(
                                 navigator = navigator,
                                 navigationState = navigationState,
                                 adaptiveLayout = adaptiveLayout,
                                 navigationSuiteType = navigationSuiteType,
                                 navigationVisible = shouldShowNavigationBar,
-                                containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
+                                containerColor = Color.Transparent,
                                 onSearchLongClick = { navigator.navigate(Screen.Recognition) },
                                 floatingNavigation = useFloatingNavBar,
                                 onFloatingNavigationOccupiedHeightChanged = {
@@ -1994,6 +2016,7 @@ fun MetrolistApp(
                                     navigator.navigate(Screen.Integrations)
                                 },
                             )
+                            }
                         }
                     }
 

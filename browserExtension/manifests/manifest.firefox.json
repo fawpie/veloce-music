@@ -1,0 +1,66 @@
+{
+  "manifest_version": 3,
+  "name": "Veloce for YouTube Music",
+  "short_name": "Veloce",
+  "version": "1.0.0",
+  "description": "Transforms YouTube Music into the sleek 3-pane Veloce Web Experience with live ambient stages, karaoke lyrics, 3D Genre Globe, and Quality Guard.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "veloce-ytmusic@veloce.app",
+      "strict_min_version": "121.0"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Veloce for YouTube Music",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://music.youtube.com/*",
+    "https://lrclib.net/*",
+    "https://lh3.googleusercontent.com/*",
+    "https://i.ytimg.com/*"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ],
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "veloce.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/*"
+      ],
+      "matches": [
+        "https://music.youtube.com/*"
+      ]
+    }
+  ]
+}

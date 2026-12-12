@@ -23,6 +23,7 @@ import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 import org.w3c.dom.Element
+import java.util.Properties
 import org.w3c.dom.Node
 import java.util.Locale
 import java.util.zip.ZipFile
@@ -224,6 +225,32 @@ val bundledLanguageTags =
         .toList()
         .also { require(it.isNotEmpty()) { "No bundled language resources were found" } }
 
+val veloceLanguageTags =
+    buildList {
+        val resRoot = rootProject.file("shared/src/commonMain/composeResources")
+        if (File(resRoot, "values/strings.xml").takeIf(File::isFile)?.readText()?.contains("veloce_your_library") == true) {
+            add("en")
+        }
+        resRoot
+            .listFiles()
+            .orEmpty()
+            .asSequence()
+            .filter { it.isDirectory && it.name.startsWith("values-") && it.name != "values-xml" }
+            .filter { dir ->
+                File(dir, "strings.xml").takeIf(File::isFile)?.readText()?.contains("veloce_your_library") == true
+            }.map { dir ->
+                val qualifier = dir.name.removePrefix("values-")
+                val tag =
+                    if (qualifier.startsWith("b+")) {
+                        qualifier.removePrefix("b+").replace('+', '-')
+                    } else {
+                        qualifier.replace(Regex("-r(?=[A-Z]{2}(?:$|-))"), "-")
+                    }
+                Locale.forLanguageTag(tag).toLanguageTag()
+            }.filter { it.isNotBlank() && it != "und" }
+            .forEach { add(it) }
+    }.distinct().sorted()
+
 sentry {
     includeProguardMapping.set(true)
     includeSourceContext.set(sentryAuthToken.isPresent)
@@ -261,7 +288,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.metrolist.music"
+        applicationId = "com.veloce.music"
         minSdk = 24
         targetSdk = 37
         versionCode = 155
@@ -273,12 +300,18 @@ android {
         buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
         buildConfigField("Boolean", "UPDATER_ENABLED", "true")
         buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
+        buildConfigField("String", "VELOCE_LANGUAGE_TAGS", "\"${veloceLanguageTags.joinToString(",")}\"")
     }
 
-    val keystorePath = System.getenv("KEYSTORE_PATH") ?: ""
-    val storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-    val keyAliasName = System.getenv("KEY_ALIAS") ?: ""
-    val keyPasswordVal = System.getenv("KEY_PASSWORD") ?: ""
+    val keystorePropsFile = rootProject.file("keystore.properties")
+    val keystoreProps =
+        Properties().apply {
+            if (keystorePropsFile.isFile) keystorePropsFile.inputStream().use(::load)
+        }
+    val keystorePath = System.getenv("KEYSTORE_PATH") ?: keystoreProps.getProperty("storeFile").orEmpty()
+    val storePassword = System.getenv("KEYSTORE_PASSWORD") ?: keystoreProps.getProperty("storePassword").orEmpty()
+    val keyAliasName = System.getenv("KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias").orEmpty()
+    val keyPasswordVal = System.getenv("KEY_PASSWORD") ?: keystoreProps.getProperty("keyPassword").orEmpty()
 
     val hasReleaseSigning =
         keystorePath.isNotBlank() &&
@@ -302,7 +335,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             ndk.debugSymbolLevel = "FULL"
-            manifestPlaceholders["appLabel"] = "Metrolist"
+            manifestPlaceholders["appLabel"] = "Veloce"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -325,7 +358,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
-            manifestPlaceholders["appLabel"] = "Metrolist KMP Debug"
+            manifestPlaceholders["appLabel"] = "Veloce"
         }
     }
 

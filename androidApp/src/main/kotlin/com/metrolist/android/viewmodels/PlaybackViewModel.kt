@@ -14,6 +14,8 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.shared.ui.theme.toHsv
 import com.metrolist.android.ui.theme.extractThemeColor
 import com.metrolist.android.utils.artworkUiVisible
 import com.metrolist.shared.model.SongItem
@@ -66,6 +68,8 @@ class PlaybackViewModel(
 
     private val _seedColor = MutableStateFlow<Color?>(null)
     val seedColor: StateFlow<Color?> = _seedColor.asStateFlow()
+    private val _artworkPalette = MutableStateFlow<List<Color>>(emptyList())
+    val artworkPalette: StateFlow<List<Color>> = _artworkPalette.asStateFlow()
     private var seedArtworkUrl: String? = null
 
     val hasMedia: StateFlow<Boolean> =
@@ -77,7 +81,7 @@ class PlaybackViewModel(
         viewModelScope.launch {
             combine(
                 currentSong.map { it?.thumbnail }.distinctUntilChanged(),
-                snapshotFlow { Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme },
+                snapshotFlow { true },
             ) { thumbnail, enabled -> thumbnail.takeIf { enabled } }
                 .distinctUntilChanged()
                 .collectLatestWhileVisible(artworkUiVisible(application)) { url ->
@@ -86,6 +90,7 @@ class PlaybackViewModel(
                     } else {
                         seedArtworkUrl = null
                         _seedColor.value = null
+                        _artworkPalette.value = emptyList()
                     }
                 }
         }
@@ -101,19 +106,32 @@ class PlaybackViewModel(
                     .allowHardware(false)
                     .build()
             val result = imageLoader.execute(request)
-            _seedColor.value =
-                if (result is SuccessResult) {
-                    val bitmap = result.image.toBitmap()
-                    withContext(Dispatchers.Default) { bitmap.extractThemeColor() }
-                } else {
-                    null
-                }
-            seedArtworkUrl = url.takeIf { result is SuccessResult }
+            if (result is SuccessResult) {
+                val bitmap = result.image.toBitmap()
+                val richPalette = PlayerColorExtractor.extractRichPaletteFromBitmap(bitmap)
+                val primaryFromPalette = richPalette.firstOrNull()
+                val isMonochromeCover = primaryFromPalette != null && primaryFromPalette.toHsv()[1] < 0.12f
+                val extractedSeed =
+                    if (isMonochromeCover) {
+                        // Preserve pure platinum/silver accent for B&W covers instead of letting Palette default to blue
+                        primaryFromPalette
+                    } else {
+                        withContext(Dispatchers.Default) { bitmap.extractThemeColor() } ?: primaryFromPalette
+                    }
+                _seedColor.value = extractedSeed
+                _artworkPalette.value = richPalette
+                seedArtworkUrl = url
+            } else {
+                _seedColor.value = null
+                _artworkPalette.value = emptyList()
+                seedArtworkUrl = null
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             seedArtworkUrl = null
             _seedColor.value = null
+            _artworkPalette.value = emptyList()
         }
     }
 

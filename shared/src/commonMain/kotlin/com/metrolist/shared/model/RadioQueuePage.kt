@@ -1,5 +1,7 @@
 package com.metrolist.shared.model
 
+import com.metrolist.shared.playback.QualityGuard
+import com.metrolist.shared.settings.Settings
 import kotlin.random.Random
 
 data class RadioQueuePage(
@@ -31,18 +33,31 @@ fun buildRadioQueueRecommendations(
     generatedQueueSourceTitle: String,
     isBlocked: (SongItem) -> Boolean,
     songsOnly: Boolean = false,
-): List<SongItem> =
-    songs
-        .asSequence()
-        .filter { it.id.isNotBlank() }
-        .filterNot { songsOnly && (it.isVideoSong || it.isPodcast) }
-        .filterNot(isBlocked)
-        .filterNot { it.id in queuedSongIds }
-        .distinctBy(SongItem::id)
-        .map { song ->
-            if (song.queueSourceTitle == null) {
-                song.copy(queueSourceTitle = generatedQueueSourceTitle)
-            } else {
-                song
+): List<SongItem> {
+    val filtered =
+        songs
+            .asSequence()
+            .filter { it.id.isNotBlank() }
+            .filterNot { songsOnly && (it.isVideoSong || it.isPodcast) }
+            .filterNot(isBlocked)
+            .filter { song ->
+                val reason = QualityGuard.evaluateFast(song)
+                if (reason != null) {
+                    QualityGuard.recordBlocked(song, reason)
+                    false
+                } else {
+                    true
+                }
             }
-        }.toList()
+            .filterNot { it.id in queuedSongIds }
+            .distinctBy(SongItem::id)
+            .map { song ->
+                if (song.queueSourceTitle == null) {
+                    song.copy(queueSourceTitle = generatedQueueSourceTitle)
+                } else {
+                    song
+                }
+            }.toList()
+    // Preserve YouTube Music's exact native recommendation ordering; QualityGuard only filters low-quality tracks.
+    return filtered
+}

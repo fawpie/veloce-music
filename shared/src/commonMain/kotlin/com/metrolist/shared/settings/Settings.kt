@@ -180,6 +180,19 @@ import com.metrolist.shared.constants.PlaylistEditLockKey
 import com.metrolist.shared.constants.PlaylistPickerSortDirectionKey
 import com.metrolist.shared.constants.PlaylistPickerSortKey
 import com.metrolist.shared.constants.PlaylistSongSortingsKey
+import com.metrolist.shared.constants.QualityGuardAllowOfficialVideosKey
+import com.metrolist.shared.constants.QualityGuardArtistDiversityKey
+import com.metrolist.shared.constants.QualityGuardBlacklistEnabledKey
+import com.metrolist.shared.constants.QualityGuardBlacklistKeywordsKey
+import com.metrolist.shared.constants.QualityGuardDurationEnabledKey
+import com.metrolist.shared.constants.QualityGuardEnabledKey
+import com.metrolist.shared.constants.QualityGuardMaxDurationSecKey
+import com.metrolist.shared.constants.QualityGuardMinDurationSecKey
+import com.metrolist.shared.constants.QualityGuardMinLikesEnabledKey
+import com.metrolist.shared.constants.QualityGuardMinLikesKey
+import com.metrolist.shared.constants.QualityGuardMinViewsEnabledKey
+import com.metrolist.shared.constants.QualityGuardMinViewsKey
+import com.metrolist.shared.constants.QualityGuardOfficialAtvOnlyKey
 import com.metrolist.shared.constants.PreferWordSyncedLyricsKey
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
@@ -224,6 +237,102 @@ import com.metrolist.shared.constants.TempoPitchPresetsJsonKey
 import com.metrolist.shared.constants.TokenLoginWarningDismissedKey
 import com.metrolist.shared.constants.UpdateInstallMethodKey
 import com.metrolist.shared.constants.UseLegacyShuffleKey
+import com.metrolist.shared.constants.VeloceAuraAnimatedKey
+import com.metrolist.shared.constants.VeloceAutoThemeStyleKey
+import com.metrolist.shared.constants.VeloceBlurRadiusDpKey
+import com.metrolist.shared.constants.VeloceColorSourceKey
+import com.metrolist.shared.constants.VeloceCrossfadeCurveKey
+import com.metrolist.shared.constants.VeloceBatterySaverEnabledKey
+import com.metrolist.shared.constants.VeloceCrossfadeOverlapKey
+import com.metrolist.shared.constants.VeloceCustomAccentColorKey
+import com.metrolist.shared.constants.VeloceDataSaverDisableVideoKey
+import com.metrolist.shared.constants.VeloceDataSaverEnabledKey
+import com.metrolist.shared.constants.VeloceFireflyAudioReactiveKey
+import com.metrolist.shared.constants.VeloceFireflyDistributionKey
+import com.metrolist.shared.constants.VeloceFireflyGlowSizeKey
+import com.metrolist.shared.constants.VeloceFireflySpeedKey
+import com.metrolist.shared.constants.VeloceFullscreenAutoThemeStyleKey
+import com.metrolist.shared.constants.VeloceFullscreenControlsAlignKey
+import com.metrolist.shared.constants.VeloceFullscreenControlsOrientationKey
+import com.metrolist.shared.constants.VeloceFullscreenCoverPlacementKey
+import com.metrolist.shared.constants.VeloceFullscreenCoverScaleKey
+import com.metrolist.shared.constants.VeloceFullscreenCustomThemeEnabledKey
+import com.metrolist.shared.constants.VeloceFullscreenFontScaleKey
+import com.metrolist.shared.constants.VeloceFullscreenGlowIntensityKey
+import com.metrolist.shared.constants.VeloceFullscreenImmersiveBarsKey
+import com.metrolist.shared.constants.VeloceTabletPlayerSplitModeKey
+import com.metrolist.shared.constants.VeloceTabletRightPaneOpenKey
+import com.metrolist.shared.constants.VeloceTabletSidebarCollapsedKey
+import com.metrolist.shared.constants.VeloceFullscreenInactiveAlphaKey
+import com.metrolist.shared.constants.VeloceFullscreenLyricsAlignKey
+import com.metrolist.shared.constants.VeloceFullscreenPresetKey
+import com.metrolist.shared.constants.VeloceFullscreenSurfaceStyleKey
+import com.metrolist.shared.constants.VeloceFullscreenTextAnimKey
+import com.metrolist.shared.constants.VeloceGenreBannerDismissedKey
+import com.metrolist.shared.constants.VeloceGenreGlobeOpenCountKey
+import com.metrolist.shared.constants.VeloceGenreGlobeStyleKey
+import com.metrolist.shared.constants.VeloceGenreTipDismissedKey
+import com.metrolist.shared.constants.VeloceLocalStatsEnabledKey
+import com.metrolist.shared.constants.VelocePinnedPlaylistIdsKey
+import com.metrolist.shared.constants.VeloceOnboardingCompletedKey
+import com.metrolist.shared.constants.VeloceFullCoverBlurDpKey
+import com.metrolist.shared.constants.VeloceGestureArtworkSwipeSkipKey
+import com.metrolist.shared.constants.VeloceGestureDoubleTapArtworkLikeKey
+import com.metrolist.shared.constants.VeloceGestureSongRowSwipeKey
+import com.metrolist.shared.constants.VeloceGestureSwipeDownClosePaneKey
+import com.metrolist.shared.constants.VeloceGestureSwipeDownCollapsePlayerKey
+import com.metrolist.shared.constants.VeloceGestureSwipeUpActionKey
+import com.metrolist.shared.constants.VeloceGestureSwipeUpOpenQueueKey
+import com.metrolist.shared.constants.VeloceGlassOpacityKey
+import com.metrolist.shared.constants.VeloceGlassLightModeKey
+import com.metrolist.shared.constants.VeloceGlassRefractionKey
+import com.metrolist.shared.constants.VeloceLibraryLastTabKey
+import com.metrolist.shared.constants.VeloceLyricsExcludedLangsKey
+import com.metrolist.shared.constants.VeloceLyricsTargetLangKey
+import com.metrolist.shared.constants.VeloceMixModeKey
+import com.metrolist.shared.constants.VeloceNavBarStyleKey
+import com.metrolist.shared.constants.VeloceOutlineEnabledKey
+import com.metrolist.shared.constants.VeloceOutlineOpacityKey
+import com.metrolist.shared.constants.VeloceOutlineStyleKey
+import com.metrolist.shared.constants.VeloceOutlineWidthDpKey
+import com.metrolist.shared.constants.VelocePlayerAutoThemeStyleKey
+import com.metrolist.shared.constants.VelocePlayerColorSourceKey
+import com.metrolist.shared.constants.VelocePlayerCustomThemeEnabledKey
+import com.metrolist.shared.constants.VelocePlayerLikeStyleKey
+import com.metrolist.shared.constants.VelocePlayerSurfaceStyleKey
+import com.metrolist.shared.constants.VeloceSearchAutoKeyboardKey
+import com.metrolist.shared.constants.VeloceSearchRetapOpenKeyboardKey
+import com.metrolist.shared.constants.VeloceSearchSkipKeyboardOnDragKey
+import com.metrolist.shared.constants.VeloceSeekBarGradientModeKey
+import com.metrolist.shared.constants.VeloceSeekBarShimmerKey
+import com.metrolist.shared.constants.VeloceSeekBarStyleKey
+import com.metrolist.shared.constants.VeloceSpotifyUiEnabledKey
+import com.metrolist.shared.constants.VeloceSurfaceStyleKey
+import com.metrolist.shared.constants.VeloceSurfaceTintIntensityKey
+import com.metrolist.shared.constants.VeloceThemePresetKey
+import com.metrolist.shared.constants.VeloceVideoColorAutoEnabledKey
+import com.metrolist.shared.constants.VeloceVideoColorEngineModeKey
+import com.metrolist.shared.constants.VeloceColorVibrancyKey
+import com.metrolist.shared.constants.VeloceCornerStyleKey
+import com.metrolist.shared.constants.VeloceFullscreenDepthBlurKey
+import com.metrolist.shared.constants.VeloceFullscreenVisualSceneKey
+import com.metrolist.shared.constants.VeloceLayoutModeOverrideKey
+import com.metrolist.shared.constants.VeloceLyricsFontStyleKey
+import com.metrolist.shared.constants.VeloceTabletGestureArtworkSwipeSkipKey
+import com.metrolist.shared.constants.VeloceTabletGestureBottomBarSwipeSkipKey
+import com.metrolist.shared.constants.VeloceTabletGestureBottomBarSwipeUpExpandKey
+import com.metrolist.shared.constants.VeloceTabletGestureDoubleTapArtworkLikeKey
+import com.metrolist.shared.constants.VeloceTabletGestureSongRowSwipeKey
+import com.metrolist.shared.constants.VeloceTabletGestureSwipeDownCollapsePlayerKey
+import com.metrolist.shared.constants.VeloceTabletGestureSwipeUpActionKey
+import com.metrolist.shared.constants.VeloceTabletSearchRetapOpenKeyboardKey
+import com.metrolist.shared.constants.VeloceVideoColorMemoryModeKey
+import com.metrolist.shared.constants.VeloceVideoColorProfilesJsonKey
+import com.metrolist.shared.constants.VeloceVideoColorSamplingModeKey
+import com.metrolist.shared.constants.VeloceVideoColorScopeKey
+import com.metrolist.shared.constants.VeloceVideoColorUseLearnedInAudioKey
+import com.metrolist.shared.constants.VeloceVideoKeepInMiniPlayerKey
+import com.metrolist.shared.constants.VeloceVideoSkipNonVideoTracksKey
 import com.metrolist.shared.constants.VarispeedKey
 import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
@@ -236,6 +345,36 @@ import com.metrolist.shared.model.PlaylistPickerSort
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.playback.SleepTimerDefaults
+import com.metrolist.shared.ui.theme.VeloceAutoThemeStyle
+import com.metrolist.shared.ui.theme.VeloceColorSource
+import com.metrolist.shared.ui.theme.VeloceColorVibrancy
+import com.metrolist.shared.ui.theme.VeloceCornerStyle
+import com.metrolist.shared.ui.theme.VeloceCrossfadeCurve
+import com.metrolist.shared.ui.theme.VeloceFireflyDistribution
+import com.metrolist.shared.ui.theme.VeloceFullscreenControlsAlign
+import com.metrolist.shared.ui.theme.VeloceFullscreenControlsOrientation
+import com.metrolist.shared.ui.theme.VeloceFullscreenCoverPlacement
+import com.metrolist.shared.ui.theme.VeloceFullscreenLyricsAlign
+import com.metrolist.shared.ui.theme.VeloceFullscreenPreset
+import com.metrolist.shared.ui.theme.VeloceFullscreenTextAnim
+import com.metrolist.shared.ui.theme.VeloceFullscreenVisualScene
+import com.metrolist.shared.ui.theme.VeloceGenreGlobeStyle
+import com.metrolist.shared.ui.theme.VeloceGlassLightMode
+import com.metrolist.shared.ui.theme.VeloceLayoutModeOverride
+import com.metrolist.shared.ui.theme.VeloceLyricsFontStyle
+import com.metrolist.shared.ui.theme.VeloceVideoColorEngineMode
+import com.metrolist.shared.ui.theme.VeloceVideoColorMemoryMode
+import com.metrolist.shared.ui.theme.VeloceVideoColorSamplingMode
+import com.metrolist.shared.ui.theme.VeloceVideoColorScope
+import com.metrolist.shared.ui.theme.VeloceMixMode
+import com.metrolist.shared.ui.theme.VeloceNavBarStyle
+import com.metrolist.shared.ui.theme.VeloceOutlineStyle
+import com.metrolist.shared.ui.theme.VelocePlayerLikeStyle
+import com.metrolist.shared.ui.theme.VelocePlayerSwipeUpAction
+import com.metrolist.shared.ui.theme.VeloceSeekBarGradientMode
+import com.metrolist.shared.ui.theme.VeloceSeekBarStyle
+import com.metrolist.shared.ui.theme.VeloceSurfaceStyle
+import com.metrolist.shared.ui.theme.VeloceThemePreset
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.get
@@ -368,14 +507,354 @@ class Settings(
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey, "")
     var hasNewUploads by preference(HasNewUploadsKey, false)
 
-    var materialYouEnabled by preference(true)
+    // Veloce Quality Guard
+    var qualityGuardEnabled by preference(QualityGuardEnabledKey, true)
+    var qualityGuardOfficialAtvOnly by preference(QualityGuardOfficialAtvOnlyKey, true)
+    var qualityGuardAllowOfficialVideos by preference(QualityGuardAllowOfficialVideosKey, false)
+    var qualityGuardMinViewsEnabled by preference(QualityGuardMinViewsEnabledKey, true)
+    var qualityGuardMinViews by preference(QualityGuardMinViewsKey, 10_000L)
+    var qualityGuardMinLikesEnabled by preference(QualityGuardMinLikesEnabledKey, true)
+    var qualityGuardMinLikes by preference(QualityGuardMinLikesKey, 100L)
+    var qualityGuardDurationEnabled by preference(QualityGuardDurationEnabledKey, true)
+    var qualityGuardMinDurationSec by preference(QualityGuardMinDurationSecKey, 60)
+    var qualityGuardMaxDurationSec by preference(QualityGuardMaxDurationSecKey, 600)
+    var qualityGuardBlacklistEnabled by preference(QualityGuardBlacklistEnabledKey, true)
+    var qualityGuardBlacklistKeywords by preference(
+        QualityGuardBlacklistKeywordsKey,
+        "sped up, slowed, reverb, nightcore, karaoke, 8d, bass boosted, cover",
+    )
+    var qualityGuardArtistDiversity by preference(QualityGuardArtistDiversityKey, true)
+
+    var materialYouEnabled by preference(false)
     var uiEnhancements by preference(true)
     var dynamicTheme by preference(true)
-    var themeMode by preference(ThemeMode.AUTO)
+    var themeMode by preference(ThemeMode.DARK)
     var autoPureBlack by preference(AutoPureBlackKey, false)
     var selectedThemeColor by preference(0L)
     var themePaletteStyle by preference(ThemePaletteStyle.DYNAMIC)
     var matugenTheme by preference(MatugenThemeKey, false)
+
+    // Veloce 2-Layer Theme Engine & Spotify UI
+    var veloceColorSource by preference(VeloceColorSourceKey, VeloceColorSource.PRESET)
+    var veloceThemePreset by preference(VeloceThemePresetKey, VeloceThemePreset.GOK_TURKUAZI)
+    var veloceCustomAccentColor by preference(VeloceCustomAccentColorKey, 0xFF2DD4BFL)
+    var veloceAutoThemeStyle by preference(VeloceAutoThemeStyleKey, VeloceAutoThemeStyle.AMBIENT_GLOW)
+    var veloceSurfaceStyle by preference(VeloceSurfaceStyleKey, VeloceSurfaceStyle.LIQUID_GLASS)
+    var veloceBlurRadiusDp by preference(VeloceBlurRadiusDpKey, 24f)
+    var veloceGlassOpacity by preference(VeloceGlassOpacityKey, 0.30f)
+    var veloceAuraAnimated by preference(VeloceAuraAnimatedKey, true)
+    var veloceSpotifyUiEnabled by preference(VeloceSpotifyUiEnabledKey, true)
+    var velocePlayerLikeStyle by preference(VelocePlayerLikeStyleKey, VelocePlayerLikeStyle.YTMUSIC_PILLS)
+    var veloceGestureSwipeDownClosePane by preference(VeloceGestureSwipeDownClosePaneKey, true)
+    var veloceGestureSwipeDownCollapsePlayer by preference(VeloceGestureSwipeDownCollapsePlayerKey, true)
+    var veloceGestureArtworkSwipeSkip by preference(VeloceGestureArtworkSwipeSkipKey, true)
+    var veloceGestureSwipeUpOpenQueue by preference(VeloceGestureSwipeUpOpenQueueKey, true)
+    var veloceFullCoverBlurDp by preference(VeloceFullCoverBlurDpKey, 32f)
+    var veloceSurfaceTintIntensity by preference(VeloceSurfaceTintIntensityKey, 0.42f)
+    var veloceGlassRefraction by preference(VeloceGlassRefractionKey, 0.72f)
+    var veloceGlassLightMode by preference(VeloceGlassLightModeKey, VeloceGlassLightMode.BALANCED)
+    var veloceFireflySpeed by preference(VeloceFireflySpeedKey, 0.55f)
+    var veloceFireflyGlowSize by preference(VeloceFireflyGlowSizeKey, 0.65f)
+    var veloceFireflyAudioReactive by preference(VeloceFireflyAudioReactiveKey, false)
+    var veloceFireflyDistribution by preference(VeloceFireflyDistributionKey, VeloceFireflyDistribution.MIXED)
+    var veloceNavBarStyle by preference(VeloceNavBarStyleKey, VeloceNavBarStyle.DOCKED)
+    var veloceSeekBarStyle by preference(VeloceSeekBarStyleKey, VeloceSeekBarStyle.WITH_THUMB)
+    var veloceSearchAutoKeyboard by preference(VeloceSearchAutoKeyboardKey, false)
+    var veloceSearchSkipKeyboardOnDrag by preference(VeloceSearchSkipKeyboardOnDragKey, true)
+    var veloceSearchRetapOpenKeyboard by preference(VeloceSearchRetapOpenKeyboardKey, true)
+    var veloceLibraryLastTab by preference(VeloceLibraryLastTabKey, "ALL")
+    var velocePlayerCustomThemeEnabled by preference(VelocePlayerCustomThemeEnabledKey, false)
+    var velocePlayerColorSource by preference(VelocePlayerColorSourceKey, VeloceColorSource.ALBUM_ART_AUTO)
+    var velocePlayerAutoThemeStyle by preference(VelocePlayerAutoThemeStyleKey, VeloceAutoThemeStyle.AMBIENT_GLOW)
+    var velocePlayerSurfaceStyle by preference(VelocePlayerSurfaceStyleKey, VeloceSurfaceStyle.LIQUID_GLASS)
+    var veloceOutlineEnabled by preference(VeloceOutlineEnabledKey, true)
+    var veloceOutlineWidthDp by preference(VeloceOutlineWidthDpKey, 1.1f)
+    var veloceOutlineOpacity by preference(VeloceOutlineOpacityKey, 0.45f)
+    var veloceOutlineStyle by preference(VeloceOutlineStyleKey, VeloceOutlineStyle.GRADIENT)
+    var veloceSeekBarGradientMode by preference(VeloceSeekBarGradientModeKey, VeloceSeekBarGradientMode.ELASTIC_LIVE)
+    var veloceSeekBarShimmer by preference(VeloceSeekBarShimmerKey, true)
+    var veloceGestureSwipeUpAction by preference(VeloceGestureSwipeUpActionKey, VelocePlayerSwipeUpAction.QUEUE)
+    var veloceGestureDoubleTapArtworkLike by preference(VeloceGestureDoubleTapArtworkLikeKey, true)
+    var veloceGestureSongRowSwipe by preference(VeloceGestureSongRowSwipeKey, true)
+    var veloceMixMode by preference(VeloceMixModeKey, VeloceMixMode.OFF)
+    var veloceCrossfadeCurve by preference(VeloceCrossfadeCurveKey, VeloceCrossfadeCurve.S_CURVE)
+    var veloceCrossfadeOverlap by preference(VeloceCrossfadeOverlapKey, 0f)
+    var veloceGenreGlobeStyle by preference(VeloceGenreGlobeStyleKey, VeloceGenreGlobeStyle.WORLD_ATLAS)
+    var veloceOnboardingCompleted by preference(VeloceOnboardingCompletedKey, false)
+    var veloceGenreGlobeOpenCount by preference(VeloceGenreGlobeOpenCountKey, 0)
+    var veloceGenreBannerDismissed by preference(VeloceGenreBannerDismissedKey, false)
+    var veloceGenreTipDismissed by preference(VeloceGenreTipDismissedKey, false)
+    var veloceLocalStatsEnabled by preference(VeloceLocalStatsEnabledKey, true)
+    var velocePinnedPlaylistIds by preference(VelocePinnedPlaylistIdsKey, "")
+    var veloceLyricsTargetLang by preference(VeloceLyricsTargetLangKey, "AUTO")
+    var veloceLyricsExcludedLangs by preference(VeloceLyricsExcludedLangsKey, "")
+    var veloceVideoColorAutoEnabled by preference(VeloceVideoColorAutoEnabledKey, false)
+    var veloceVideoColorEngineMode by preference(VeloceVideoColorEngineModeKey, VeloceVideoColorEngineMode.YOUTUBE_AMBIENT)
+    var veloceVideoColorSamplingMode by preference(VeloceVideoColorSamplingModeKey, VeloceVideoColorSamplingMode.BALANCED)
+    var veloceVideoColorMemoryMode by preference(VeloceVideoColorMemoryModeKey, VeloceVideoColorMemoryMode.SLIDING_WINDOW)
+    var veloceVideoColorScope by preference(VeloceVideoColorScopeKey, VeloceVideoColorScope.FULL_PLAYER)
+    var veloceVideoColorUseLearnedInAudio by preference(VeloceVideoColorUseLearnedInAudioKey, false)
+    var veloceVideoColorProfilesJson by preference(VeloceVideoColorProfilesJsonKey, "{}")
+    var veloceVideoKeepInMiniPlayer by preference(VeloceVideoKeepInMiniPlayerKey, true)
+    var veloceDataSaverEnabled by preference(VeloceDataSaverEnabledKey, false)
+    var veloceDataSaverDisableVideo by preference(VeloceDataSaverDisableVideoKey, false)
+    var veloceFullscreenImmersiveBars by preference(VeloceFullscreenImmersiveBarsKey, false)
+    var veloceBatterySaverEnabled by preference(VeloceBatterySaverEnabledKey, false)
+    var veloceTabletRightPaneOpen by preference(VeloceTabletRightPaneOpenKey, true)
+    var veloceTabletSidebarCollapsed by preference(VeloceTabletSidebarCollapsedKey, false)
+    var veloceTabletPlayerSplitMode by preference(VeloceTabletPlayerSplitModeKey, true)
+    var veloceLayoutModeOverride by preference(VeloceLayoutModeOverrideKey, VeloceLayoutModeOverride.AUTO)
+    var veloceColorVibrancy by preference(VeloceColorVibrancyKey, VeloceColorVibrancy.BALANCED)
+    var veloceCornerStyle by preference(VeloceCornerStyleKey, VeloceCornerStyle.BALANCED)
+    var veloceLyricsFontStyle by preference(VeloceLyricsFontStyleKey, VeloceLyricsFontStyle.MODERN)
+    var veloceFullscreenVisualScene by preference(VeloceFullscreenVisualSceneKey, VeloceFullscreenVisualScene.AURORA_MESH)
+    var veloceFullscreenDepthBlur by preference(VeloceFullscreenDepthBlurKey, true)
+    var veloceTabletSearchRetapOpenKeyboard by preference(VeloceTabletSearchRetapOpenKeyboardKey, true)
+    var veloceTabletGestureSwipeDownCollapsePlayer by preference(VeloceTabletGestureSwipeDownCollapsePlayerKey, true)
+    var veloceTabletGestureArtworkSwipeSkip by preference(VeloceTabletGestureArtworkSwipeSkipKey, true)
+    var veloceTabletGestureDoubleTapArtworkLike by preference(VeloceTabletGestureDoubleTapArtworkLikeKey, true)
+    var veloceTabletGestureSongRowSwipe by preference(VeloceTabletGestureSongRowSwipeKey, true)
+    var veloceTabletGestureBottomBarSwipeSkip by preference(VeloceTabletGestureBottomBarSwipeSkipKey, true)
+    var veloceTabletGestureBottomBarSwipeUpExpand by preference(VeloceTabletGestureBottomBarSwipeUpExpandKey, true)
+    var veloceTabletGestureSwipeUpAction by preference(VeloceTabletGestureSwipeUpActionKey, VelocePlayerSwipeUpAction.LYRICS)
+    var veloceVideoSkipNonVideoTracks by preference(VeloceVideoSkipNonVideoTracksKey, false)
+
+    fun effectiveSearchRetapOpenKeyboard(isTablet: Boolean): Boolean =
+        if (isTablet) veloceTabletSearchRetapOpenKeyboard else veloceSearchRetapOpenKeyboard
+
+    fun effectiveGestureSongRowSwipe(isTablet: Boolean): Boolean =
+        if (isTablet) veloceTabletGestureSongRowSwipe else veloceGestureSongRowSwipe
+
+    fun effectiveGestureCollapsePlayer(isTablet: Boolean): Boolean =
+        if (isTablet) veloceTabletGestureSwipeDownCollapsePlayer else veloceGestureSwipeDownCollapsePlayer
+
+    fun effectiveGestureArtworkSwipeSkip(isTablet: Boolean): Boolean =
+        if (isTablet) veloceTabletGestureArtworkSwipeSkip else veloceGestureArtworkSwipeSkip
+
+    fun effectiveGestureDoubleTapLike(isTablet: Boolean): Boolean =
+        if (isTablet) veloceTabletGestureDoubleTapArtworkLike else veloceGestureDoubleTapArtworkLike
+
+    fun effectiveGestureSwipeUpAction(isTablet: Boolean): VelocePlayerSwipeUpAction =
+        if (isTablet) veloceTabletGestureSwipeUpAction else veloceGestureSwipeUpAction
+
+    fun applyVeloceDataSaver(enabled: Boolean) {
+        veloceDataSaverEnabled = enabled
+        if (enabled) {
+            audioQuality = "LOW"
+            musicVideoQuality = MusicVideoQuality.P480
+            veloceVideoKeepInMiniPlayer = false
+            autoLoadMore = false
+        } else {
+            audioQuality = "AUTO"
+            musicVideoQuality = MusicVideoQuality.AUTO
+            veloceVideoKeepInMiniPlayer = true
+            autoLoadMore = true
+            veloceDataSaverDisableVideo = false
+            musicVideoPlaybackEnabled = true
+        }
+    }
+    var veloceFullscreenPreset by preference(VeloceFullscreenPresetKey, VeloceFullscreenPreset.CINEMATIC)
+    var veloceFullscreenCoverPlacement by preference(VeloceFullscreenCoverPlacementKey, VeloceFullscreenCoverPlacement.TOP)
+    var veloceFullscreenCoverScale by preference(VeloceFullscreenCoverScaleKey, 1.0f)
+    var veloceFullscreenLyricsAlign by preference(VeloceFullscreenLyricsAlignKey, VeloceFullscreenLyricsAlign.CENTER)
+    var veloceFullscreenFontScale by preference(VeloceFullscreenFontScaleKey, 1.0f)
+    var veloceFullscreenTextAnim by preference(VeloceFullscreenTextAnimKey, VeloceFullscreenTextAnim.SCALE_POP)
+    var veloceFullscreenGlowIntensity by preference(VeloceFullscreenGlowIntensityKey, 0.65f)
+    var veloceFullscreenInactiveAlpha by preference(VeloceFullscreenInactiveAlphaKey, 0.38f)
+    var veloceFullscreenControlsAlign by preference(VeloceFullscreenControlsAlignKey, VeloceFullscreenControlsAlign.CENTER)
+    var veloceFullscreenControlsOrientation by preference(
+        VeloceFullscreenControlsOrientationKey,
+        VeloceFullscreenControlsOrientation.HORIZONTAL,
+    )
+    var veloceFullscreenCustomThemeEnabled by preference(VeloceFullscreenCustomThemeEnabledKey, false)
+    var veloceFullscreenAutoThemeStyle by preference(VeloceFullscreenAutoThemeStyleKey, VeloceAutoThemeStyle.FIREFLY)
+    var veloceFullscreenSurfaceStyle by preference(VeloceFullscreenSurfaceStyleKey, VeloceSurfaceStyle.LIQUID_GLASS)
+
+    /**
+     * Applies the curated flagship Veloce preset (captured from the creator's configured tablet profile)
+     * when a new user taps Skip / Quick Start on the onboarding wizard.
+     */
+    fun applyVeloceCuratedDefaultPreset() {
+        veloceColorSource = VeloceColorSource.ALBUM_ART_AUTO
+        veloceColorVibrancy = VeloceColorVibrancy.VIVID
+        veloceAutoThemeStyle = VeloceAutoThemeStyle.AMBIENT_GLOW
+        veloceSurfaceStyle = VeloceSurfaceStyle.SOLID_SPOTIFY
+        veloceCornerStyle = VeloceCornerStyle.BALANCED
+        veloceOutlineEnabled = false
+        veloceOutlineStyle = VeloceOutlineStyle.GRADIENT
+        veloceSeekBarStyle = VeloceSeekBarStyle.THUMBLESS
+        veloceSeekBarGradientMode = VeloceSeekBarGradientMode.ELASTIC_LIVE
+        velocePlayerLikeStyle = VelocePlayerLikeStyle.SPOTIFY_HEART
+        veloceNavBarStyle = VeloceNavBarStyle.DOCKED
+        veloceGlassLightMode = VeloceGlassLightMode.BALANCED
+        veloceFireflyAudioReactive = true
+        veloceFireflyDistribution = VeloceFireflyDistribution.MIXED
+        veloceFireflyGlowSize = 0.92f
+        veloceVideoColorAutoEnabled = true
+        veloceVideoKeepInMiniPlayer = true
+        veloceFullscreenPreset = VeloceFullscreenPreset.STUDIO_SPLIT
+        veloceFullscreenVisualScene = VeloceFullscreenVisualScene.LIQUID_LAVA
+        veloceFullscreenCoverPlacement = VeloceFullscreenCoverPlacement.LEFT
+        veloceFullscreenCoverScale = 1.05f
+        veloceFullscreenDepthBlur = true
+        veloceFullscreenFontScale = 0.96f
+        veloceFullscreenGlowIntensity = 0.50f
+        veloceFullscreenInactiveAlpha = 0.42f
+        veloceFullscreenLyricsAlign = VeloceFullscreenLyricsAlign.START
+        veloceFullscreenTextAnim = VeloceFullscreenTextAnim.FLUID_SLIDE
+        veloceLyricsFontStyle = VeloceLyricsFontStyle.MODERN
+        veloceLayoutModeOverride = VeloceLayoutModeOverride.AUTO
+        veloceTabletSidebarCollapsed = true
+        veloceTabletRightPaneOpen = true
+        veloceTabletPlayerSplitMode = true
+        veloceBatterySaverEnabled = false
+        veloceDataSaverEnabled = false
+        qualityGuardAllowOfficialVideos = true
+        qualityGuardDurationEnabled = false
+    }
+
+    fun applyVeloceFullscreenPreset(preset: VeloceFullscreenPreset) {
+        veloceFullscreenPreset = preset
+        when (preset) {
+            VeloceFullscreenPreset.CINEMATIC -> {
+                veloceFullscreenCoverPlacement = VeloceFullscreenCoverPlacement.TOP
+                veloceFullscreenCoverScale = 1.0f
+                veloceFullscreenLyricsAlign = VeloceFullscreenLyricsAlign.CENTER
+                veloceFullscreenFontScale = 1.0f
+                veloceFullscreenTextAnim = VeloceFullscreenTextAnim.SCALE_POP
+                veloceFullscreenGlowIntensity = 0.65f
+                veloceFullscreenInactiveAlpha = 0.38f
+            }
+            VeloceFullscreenPreset.STUDIO_SPLIT -> {
+                veloceFullscreenCoverPlacement = VeloceFullscreenCoverPlacement.LEFT
+                veloceFullscreenCoverScale = 1.05f
+                veloceFullscreenLyricsAlign = VeloceFullscreenLyricsAlign.START
+                veloceFullscreenFontScale = 0.96f
+                veloceFullscreenTextAnim = VeloceFullscreenTextAnim.FLUID_SLIDE
+                veloceFullscreenGlowIntensity = 0.50f
+                veloceFullscreenInactiveAlpha = 0.42f
+            }
+            VeloceFullscreenPreset.POSTER -> {
+                veloceFullscreenCoverPlacement = VeloceFullscreenCoverPlacement.BACKGROUND
+                veloceFullscreenCoverScale = 1.0f
+                veloceFullscreenLyricsAlign = VeloceFullscreenLyricsAlign.CENTER
+                veloceFullscreenFontScale = 1.12f
+                veloceFullscreenTextAnim = VeloceFullscreenTextAnim.KARAOKE_GLOW
+                veloceFullscreenGlowIntensity = 0.85f
+                veloceFullscreenInactiveAlpha = 0.34f
+            }
+            VeloceFullscreenPreset.MINIMAL_TYPO -> {
+                veloceFullscreenCoverPlacement = VeloceFullscreenCoverPlacement.HIDDEN
+                veloceFullscreenCoverScale = 0.9f
+                veloceFullscreenLyricsAlign = VeloceFullscreenLyricsAlign.START
+                veloceFullscreenFontScale = 1.18f
+                veloceFullscreenTextAnim = VeloceFullscreenTextAnim.SOFT_FADE
+                veloceFullscreenGlowIntensity = 0.40f
+                veloceFullscreenInactiveAlpha = 0.30f
+            }
+            VeloceFullscreenPreset.VINYL_STAGE -> {
+                veloceFullscreenCoverPlacement = VeloceFullscreenCoverPlacement.TOP
+                veloceFullscreenCoverScale = 1.1f
+                veloceFullscreenLyricsAlign = VeloceFullscreenLyricsAlign.CENTER
+                veloceFullscreenFontScale = 1.0f
+                veloceFullscreenTextAnim = VeloceFullscreenTextAnim.KARAOKE_GLOW
+                veloceFullscreenGlowIntensity = 0.72f
+                veloceFullscreenInactiveAlpha = 0.36f
+            }
+            VeloceFullscreenPreset.SPOTLIGHT -> {
+                veloceFullscreenCoverPlacement = VeloceFullscreenCoverPlacement.TOP
+                veloceFullscreenCoverScale = 0.88f
+                veloceFullscreenLyricsAlign = VeloceFullscreenLyricsAlign.CENTER
+                veloceFullscreenFontScale = 1.24f
+                veloceFullscreenTextAnim = VeloceFullscreenTextAnim.SCALE_POP
+                veloceFullscreenGlowIntensity = 0.92f
+                veloceFullscreenInactiveAlpha = 0.18f
+            }
+        }
+    }
+
+    fun getVeloceLyricsExcludedLangs(): Set<String> =
+        veloceLyricsExcludedLangs
+            .split(',')
+            .map { it.trim().lowercase() }
+            .filter { it.isNotBlank() }
+            .toSet()
+
+    fun toggleVeloceLyricsExcludedLang(code: String) {
+        val clean = code.trim().lowercase()
+        if (clean.isBlank()) return
+        val current = getVeloceLyricsExcludedLangs().toMutableSet()
+        if (!current.add(clean)) current.remove(clean)
+        veloceLyricsExcludedLangs = current.sorted().joinToString(",")
+    }
+
+    fun getVelocePinnedPlaylistIds(): List<String> =
+        velocePinnedPlaylistIds
+            .split(',')
+            .map { it.trim().removePrefix("VL") }
+            .filter { it.isNotBlank() }
+            .distinct()
+
+    fun isVelocePlaylistPinned(id: String): Boolean =
+        id.removePrefix("VL") in getVelocePinnedPlaylistIds()
+
+    fun toggleVelocePlaylistPin(id: String): Boolean {
+        val clean = id.removePrefix("VL")
+        if (clean.isBlank()) return false
+        val current = getVelocePinnedPlaylistIds().toMutableList()
+        val nowPinned =
+            if (clean in current) {
+                current.removeAll { it == clean }
+                false
+            } else {
+                current.add(0, clean)
+                true
+            }
+        velocePinnedPlaylistIds = current.joinToString(",")
+        return nowPinned
+    }
+
+    fun applyVeloceMixMode(mode: VeloceMixMode) {
+        veloceMixMode = mode
+        when (mode) {
+            VeloceMixMode.OFF -> {
+                crossfadeEnabled = false
+            }
+            VeloceMixMode.SMOOTH -> {
+                crossfadeEnabled = true
+                crossfadeDuration = 4f
+                veloceCrossfadeCurve = VeloceCrossfadeCurve.S_CURVE
+                veloceCrossfadeOverlap = 0f
+            }
+            VeloceMixMode.DJ_CLUB -> {
+                crossfadeEnabled = true
+                crossfadeDuration = 6f
+                veloceCrossfadeCurve = VeloceCrossfadeCurve.EQUAL_POWER
+                veloceCrossfadeOverlap = 0f
+            }
+            VeloceMixMode.RADIO_QUICK -> {
+                crossfadeEnabled = true
+                crossfadeDuration = 2.5f
+                veloceCrossfadeCurve = VeloceCrossfadeCurve.EXPONENTIAL
+                veloceCrossfadeOverlap = 0.05f
+            }
+            VeloceMixMode.V_DIP -> {
+                crossfadeEnabled = true
+                crossfadeDuration = 5f
+                veloceCrossfadeCurve = VeloceCrossfadeCurve.V_DIP
+                veloceCrossfadeOverlap = 0.18f
+            }
+            VeloceMixMode.CINEMATIC -> {
+                crossfadeEnabled = true
+                crossfadeDuration = 10f
+                veloceCrossfadeCurve = VeloceCrossfadeCurve.S_CURVE
+                veloceCrossfadeOverlap = 0.08f
+            }
+            VeloceMixMode.CUSTOM -> {
+                crossfadeEnabled = true
+            }
+        }
+    }
 
     var appFont by preference(FontOption.SYSTEM)
     var androidCustomFontFile by preference(AndroidCustomFontFileKey, "")
@@ -761,7 +1240,7 @@ class Settings(
     var swipeToRemoveSong by preference(SwipeToRemoveSongKey, false)
     var swipeToRemoveFromQueue by preference(SwipeToRemoveFromQueueKey, false)
     var autoLoadMore by preference(true)
-    var classicRecommendations by preference(ClassicRecommendationsKey, false)
+    var classicRecommendations by preference(ClassicRecommendationsKey, true)
     val useLocalHomeRecommendations: Boolean
         get() = classicRecommendations || !hasSupportedYouTubeAuthCookie(innerTubeCookie)
 

@@ -2,10 +2,14 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.LoudnessLevel
+import com.metrolist.shared.ui.theme.VeloceCrossfadeCurve
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.nextDown
 import kotlin.math.pow
+import kotlin.math.sin
 
 data class PlaybackCrossfadeState<T>(
     val nextSong: T,
@@ -108,12 +112,46 @@ fun playbackCrossfadeDurationMs(
     return minOf(configuredDurationMs.coerceIn(0L, 15_000L), outgoingDurationMs.coerceAtLeast(0L), incomingDurationMs.coerceAtLeast(0L))
 }
 
-fun playbackCrossfadeGains(progress: Float): Pair<Float, Float> {
+fun playbackCrossfadeGains(progress: Float): Pair<Float, Float> =
+    playbackCrossfadeGains(progress, VeloceCrossfadeCurve.S_CURVE, 0f)
+
+fun playbackCrossfadeGains(
+    progress: Float,
+    curve: VeloceCrossfadeCurve,
+    overlap: Float = 0f,
+): Pair<Float, Float> {
     if (!progress.isFinite() || progress <= 0f) return 1f to 0f
     if (progress >= 1f) return 0f to 1f
     val t = progress.coerceIn(0f, 1f)
-    val shaped = t * t * t * (t * (t * 6f - 15f) + 10f)
-    return (1f - shaped).coerceAtLeast(0f) to shaped.coerceAtMost(1f.nextDown())
+    val gap = overlap.coerceIn(0f, 0.45f)
+    val inT = if (gap > 0f) ((t - gap) / (1f - gap)).coerceIn(0f, 1f) else t
+    val outT = if (gap > 0f) (t / (1f - gap * 0.4f)).coerceIn(0f, 1f) else t
+
+    return when (curve) {
+        VeloceCrossfadeCurve.S_CURVE -> {
+            val outShape = outT * outT * outT * (outT * (outT * 6f - 15f) + 10f)
+            val inShape = inT * inT * inT * (inT * (inT * 6f - 15f) + 10f)
+            (1f - outShape).coerceAtLeast(0f) to inShape.coerceAtMost(1f.nextDown())
+        }
+        VeloceCrossfadeCurve.EQUAL_POWER -> {
+            val outGain = cos(outT * (PI / 2.0)).toFloat().coerceIn(0f, 1f)
+            val inGain = sin(inT * (PI / 2.0)).toFloat().coerceIn(0f, 1f.nextDown())
+            outGain to inGain
+        }
+        VeloceCrossfadeCurve.LINEAR -> {
+            (1f - outT).coerceAtLeast(0f) to inT.coerceAtMost(1f.nextDown())
+        }
+        VeloceCrossfadeCurve.V_DIP -> {
+            val outGain = (1f - outT).pow(1.8f).coerceAtLeast(0f)
+            val inGain = inT.pow(1.8f).coerceAtMost(1f.nextDown())
+            outGain to inGain
+        }
+        VeloceCrossfadeCurve.EXPONENTIAL -> {
+            val outGain = (1f - outT.pow(2.4f)).coerceAtLeast(0f)
+            val inGain = (1f - (1f - inT).pow(2.4f)).coerceAtMost(1f.nextDown())
+            outGain to inGain
+        }
+    }
 }
 
 fun playbackNormalizationGain(

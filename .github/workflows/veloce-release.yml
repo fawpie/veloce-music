@@ -1,0 +1,265 @@
+name: Veloce Multi-Platform Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Build Android Release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build & verify Android Release APK
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > veloce-ci.jks
+            export KEYSTORE_PATH="$PWD/veloce-ci.jks"
+            export KEYSTORE_PASSWORD="${{ secrets.KEYSTORE_PASSWORD }}"
+            export KEY_ALIAS="${{ secrets.KEY_ALIAS }}"
+            export KEY_PASSWORD="${{ secrets.KEY_PASSWORD }}"
+          else
+            keytool -genkeypair -v -keystore veloce-ci.jks -alias veloce \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass veloce-ci-pass -keypass veloce-ci-pass \
+              -dname "CN=Veloce Open Source, O=Veloce, C=US"
+            export KEYSTORE_PATH="$PWD/veloce-ci.jks"
+            export KEYSTORE_PASSWORD="veloce-ci-pass"
+            export KEY_ALIAS="veloce"
+            export KEY_PASSWORD="veloce-ci-pass"
+          fi
+          ./gradlew :androidApp:assembleRelease :androidApp:verifyReleaseComposeResources --no-daemon --console=plain
+
+      - name: Prepare Android artifact
+        run: |
+          mkdir -p release-assets
+          TAG="${GITHUB_REF_NAME:-${{ inputs.tag }}}"
+          APK=$(find androidApp/build/outputs/apk/release -name "*.apk" | head -n 1)
+          test -n "$APK" || { echo "Android APK not found" >&2; exit 1; }
+          cp "$APK" "release-assets/Veloce-Android-${TAG}.apk"
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: veloce-android
+          path: release-assets/Veloce-Android-*.apk
+
+  desktop-windows:
+    name: Build Windows Desktop (x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Prepare desktop FFmpeg
+        uses: ./.github/actions/desktop-ffmpeg
+        with:
+          platform: windows-x86_64
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: metro-wv2-helper/global.json
+
+      - name: Build Windows login helper
+        shell: pwsh
+        working-directory: metro-wv2-helper
+        run: |
+          $output = "../desktopApp/src/desktopMain/resources/windows"
+          dotnet publish "metro-wv2-helper.csproj" --configuration Release --runtime win-x64 --self-contained true --output $output -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=true
+
+      - name: Build Windows portable package
+        shell: bash
+        run: |
+          ./gradlew :desktopApp:assembleWindowsRelease \
+            -Pmetrolist.debug=false \
+            -Pmetrolist.verifyPackaging=false \
+            -Pmetrolist.desktop.arch=x86_64 \
+            --no-daemon --no-configuration-cache --console=plain
+
+      - name: Prepare Windows artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "${{ inputs.tag }}" }
+          $src = Get-ChildItem -Path "dist" -Filter "*.zip" | Select-Object -First 1
+          if (-not $src) { throw "Windows zip package not found in dist/" }
+          Copy-Item $src.FullName "release-assets/Veloce-Desktop-Windows-x64-${tag}.zip"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: veloce-windows
+          path: release-assets/Veloce-Desktop-Windows-*.zip
+
+  desktop-linux:
+    name: Build Linux AppImage (x64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Prepare desktop FFmpeg
+        uses: ./.github/actions/desktop-ffmpeg
+        with:
+          platform: linux-x86_64
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install AppImage tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y file fuse libfuse2
+
+      - name: Build Linux AppImage
+        run: |
+          chmod +x scripts/build_appimage.sh
+          ./scripts/build_appimage.sh -Pmetrolist.verifyPackaging=false
+
+      - name: Prepare Linux artifact
+        run: |
+          mkdir -p release-assets
+          TAG="${GITHUB_REF_NAME:-${{ inputs.tag }}}"
+          cp dist/Metrolist.AppImage "release-assets/Veloce-Desktop-Linux-x64-${TAG}.AppImage"
+          chmod +x "release-assets/Veloce-Desktop-Linux-x64-${TAG}.AppImage"
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: veloce-linux
+          path: release-assets/Veloce-Desktop-Linux-*.AppImage
+
+  desktop-macos:
+    name: Build macOS DMG (Apple Silicon)
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Prepare desktop FFmpeg
+        uses: ./.github/actions/desktop-ffmpeg
+        with:
+          platform: macosx-arm64
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build macOS DMG
+        run: |
+          ./gradlew :desktopApp:packageReleaseDmg \
+            -Pmetrolist.debug=false \
+            -Pmetrolist.verifyPackaging=false \
+            --no-daemon --no-configuration-cache --console=plain
+
+      - name: Prepare macOS artifact
+        run: |
+          mkdir -p release-assets
+          TAG="${GITHUB_REF_NAME:-${{ inputs.tag }}}"
+          DMG=$(find desktopApp/build/compose/binaries -name "*.dmg" | head -n 1)
+          test -n "$DMG" || { echo "macOS DMG not found" >&2; exit 1; }
+          cp "$DMG" "release-assets/Veloce-Desktop-macOS-arm64-${TAG}.dmg"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: veloce-macos
+          path: release-assets/Veloce-Desktop-macOS-*.dmg
+
+  browser-extension:
+    name: Build Browser Extensions (Chrome & Firefox)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build & Package Extensions
+        working-directory: browserExtension
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          mkdir -p ../release-assets
+          TAG="${GITHUB_REF_NAME:-${{ inputs.tag }}}"
+          cp dist/veloce-extension-chrome.zip "../release-assets/Veloce-Extension-Chrome-${TAG}.zip"
+          cp dist/veloce-extension-firefox.zip "../release-assets/Veloce-Extension-Firefox-${TAG}.zip"
+
+      - name: Upload Extension artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: veloce-extension
+          path: release-assets/Veloce-Extension-*.zip
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [android, desktop-windows, desktop-linux, desktop-macos, browser-extension]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: all-assets
+          merge-multiple: true
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          name: "Veloce Music ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}"
+          generate_release_notes: true
+          files: all-assets/*

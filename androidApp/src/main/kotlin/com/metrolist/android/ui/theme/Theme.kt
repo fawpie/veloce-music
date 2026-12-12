@@ -41,9 +41,12 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.FocusOutlineProvider
 import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 import com.metrolist.shared.ui.theme.DefaultThemeColor
+import com.metrolist.shared.ui.theme.LocalVeloceThemeState
 import com.metrolist.shared.ui.theme.MetrolistShapes
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
+import com.metrolist.shared.ui.theme.VeloceThemeState
 import com.metrolist.shared.ui.theme.animateColorScheme
+import com.metrolist.shared.ui.theme.buildVeloceColorScheme
 import com.metrolist.shared.ui.theme.orIfIllegible
 import com.metrolist.shared.ui.theme.pureBlack
 import com.metrolist.shared.ui.theme.shouldUseSystemDynamicColors
@@ -60,6 +63,7 @@ fun MetrolistTheme(
     themeColor: Color = DefaultThemeColor,
     themeColorFromArtwork: Boolean = false,
     dynamicColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    veloceThemeState: VeloceThemeState? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -94,6 +98,10 @@ fun MetrolistTheme(
                 } else {
                     generated()
                 }
+            }
+        } else if (veloceThemeState != null) {
+            remember(veloceThemeState) {
+                buildVeloceColorScheme(veloceThemeState)
             }
         } else {
             val generateScheme = {
@@ -148,7 +156,10 @@ fun MetrolistTheme(
         shapes = MetrolistShapes,
         motionScheme = motionScheme,
     ) {
-        CompositionLocalProvider(LocalIsTv provides isTv) {
+        CompositionLocalProvider(
+            LocalIsTv provides isTv,
+            LocalVeloceThemeState provides (veloceThemeState ?: VeloceThemeState(isDark = darkTheme)),
+        ) {
             MetrolistHapticsProvider {
                 FocusOutlineProvider(enabled = isTv, content = content)
             }

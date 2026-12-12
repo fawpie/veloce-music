@@ -469,7 +469,12 @@ internal class AndroidQueueTransitions(
                                 outgoingHasEnded = crossfadeCompletionGuard.hasConsumedCompletion,
                             ),
                         )
-                    val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
+                    val (outgoingGain, incomingGain) =
+                        playbackCrossfadeGains(
+                            progress,
+                            Settings.shared.veloceCrossfadeCurve,
+                            Settings.shared.veloceCrossfadeOverlap,
+                        )
                     player.setCrossfadeVolumes(outgoingGain * 100f, incomingGain * 100f)
                     crossfadeController.update(
                         progress = progress,

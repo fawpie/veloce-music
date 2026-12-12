@@ -96,3 +96,13 @@ HANDOFF.md
 .opencode
 .mcp.json
 /*.flatpak
+
+# Local Veloce release keystore & scratch backups
+*.jks
+keystore.properties
+yedek kt/
+DEVLOG.md
+browserExtension/node_modules/
+browserExtension/dist/
+release-assets/
+veloce-release.jks

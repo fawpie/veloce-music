@@ -80,10 +80,12 @@ internal class AndroidVideoModeController(
     private val _isVideoViewerVisible = MutableStateFlow(Settings.shared.videoViewerVisible)
     val isVideoViewerVisible: StateFlow<Boolean> = _isVideoViewerVisible.asStateFlow()
     private var videoModeJob: Job? = null
+    private var audioPrefetchJob: Job? = null
     private var videoModeGeneration = 0L
     private var videoModeSongId: String? = null
     private var videoModePositionMap: CounterpartPositionMap? = null
     private var videoModeOriginalAudioSong: SongItem? = null
+    private var videoModeOriginalAudioResource: PlaybackResource? = null
 
     init {
         scope.launch { runSabrAutoQuality() }
@@ -105,8 +107,8 @@ internal class AndroidVideoModeController(
                 snapshotFlow { Settings.shared.musicVideoQuality },
             ) { resource, wantsPlayback, videoActive, quality ->
                 wantsPlayback && videoActive && quality == MusicVideoQuality.AUTO &&
-                    resource?.hasSabrVideo == true && resource.videoHeight != null &&
-                    resource.sabrVideoBootstrap?.videoVariants?.isNotEmpty() == true
+                        resource?.hasSabrVideo == true && resource.videoHeight != null &&
+                        resource.sabrVideoBootstrap?.videoVariants?.isNotEmpty() == true
             }.first { eligible ->
                 if (!eligible) {
                     bufferingSinceMs = null
@@ -159,7 +161,7 @@ internal class AndroidVideoModeController(
                     resumePlayback = player.wantsPlayback,
                     shouldCommit = {
                         player.currentPlaybackResource.value === resource && _isVideoModeActive.value &&
-                            Settings.shared.musicVideoQuality == MusicVideoQuality.AUTO
+                                Settings.shared.musicVideoQuality == MusicVideoQuality.AUTO
                     },
                     positionMsProvider = player::getRealtimePositionMs,
                     // A stalled player has nothing to keep playing; warming a second one would only split the bandwidth.
@@ -177,7 +179,7 @@ internal class AndroidVideoModeController(
             PlaybackEventLog.info(
                 PlaybackEventKind.PLAYER,
                 "Auto quality ${if (committed) "switched" else "could not switch"} SABR video from ${currentHeight}p to " +
-                    "${next.height}p (itag ${next.format.itag}).",
+                        "${next.height}p (itag ${next.format.itag}).",
                 videoId = resource.videoId,
                 clientName = resource.clientName,
                 profileId = resource.profileId,
@@ -188,7 +190,10 @@ internal class AndroidVideoModeController(
 
     fun markQueueTarget(songId: String) {
         if (songId != videoModeSongId) {
+            audioPrefetchJob?.cancel()
+            audioPrefetchJob = null
             videoModeOriginalAudioSong = null
+            videoModeOriginalAudioResource = null
             videoModePositionMap = null
         }
         videoModeSongId = songId
@@ -227,10 +232,14 @@ internal class AndroidVideoModeController(
             videoModePositionMap = resource.musicVideoPositionMap
         } else if (!hasVideo || !song.isVideoSong) {
             videoModeOriginalAudioSong = null
+            videoModeOriginalAudioResource = null
             videoModePositionMap = null
         }
         _isVideoModeActive.value = hasVideo
         videoModeSongId = song.id.takeIf { hasVideo }
+        if (hasVideo) {
+            scheduleAudioCounterpartPrefetch(song)
+        }
     }
 
     fun toggleVideoMode() {
@@ -264,6 +273,85 @@ internal class AndroidVideoModeController(
         if (_isVideoModeActive.value) requestVideoMode(wantVideo = true)
     }
 
+    private fun scheduleAudioCounterpartPrefetch(activeVideoSong: SongItem) {
+        if (activeVideoSong.isPodcast || activeVideoSong.id.startsWith("local_")) return
+        val expectedAudioId = videoModeOriginalAudioSong?.id ?: activeVideoSong.id
+        if (videoModeOriginalAudioResource?.videoId == expectedAudioId &&
+            videoModeOriginalAudioResource?.hasVideo == false
+        ) {
+            return
+        }
+
+        audioPrefetchJob?.cancel()
+        val expectedVideoId = activeVideoSong.id
+        val expectedGeneration = videoModeGeneration
+
+        audioPrefetchJob =
+            scope.launch {
+                try {
+                    // Brief delay so video startup buffering gets full bandwidth priority first
+                    delay(600L)
+                    if (!_isVideoModeActive.value || videoModeSongId != expectedVideoId || videoModeGeneration != expectedGeneration) {
+                        return@launch
+                    }
+
+                    var audioSong = videoModeOriginalAudioSong
+                    var resolvedVideoToAudioMap: CounterpartPositionMap? = null
+
+                    if (audioSong == null) {
+                        if (activeVideoSong.isVideoSong && !isDownloaded(activeVideoSong.id)) {
+                            val trackResult = musicVideoResolver.resolveMusicTrack(activeVideoSong)
+                            if (trackResult is MusicTrackResult.Found) {
+                                audioSong =
+                                    trackResult.song.copy(
+                                        originalQueueItemId = activeVideoSong.originalQueueItemId ?: activeVideoSong.id,
+                                        playlistOccurrenceId = activeVideoSong.playlistOccurrenceIdentity(),
+                                    )
+                                resolvedVideoToAudioMap = trackResult.positionMap
+                            } else {
+                                audioSong = activeVideoSong
+                            }
+                        } else {
+                            audioSong = activeVideoSong
+                        }
+                    }
+
+                    if (!_isVideoModeActive.value || videoModeSongId != expectedVideoId || videoModeGeneration != expectedGeneration) {
+                        return@launch
+                    }
+
+                    // Silently resolve audio stream in the background without triggering UI loading indicators
+                    val audioResource = fetchPlaybackResource(audioSong, false)
+                    if (audioResource != null &&
+                        !audioResource.hasVideo &&
+                        _isVideoModeActive.value &&
+                        videoModeSongId == expectedVideoId &&
+                        videoModeGeneration == expectedGeneration
+                    ) {
+                        videoModeOriginalAudioSong = audioSong
+                        if (resolvedVideoToAudioMap != null && videoModePositionMap == null) {
+                            // requestVideoMode(false) reverses videoModePositionMap, so store in audio->video direction
+                            videoModePositionMap = resolvedVideoToAudioMap.reversed()
+                        }
+                        videoModeOriginalAudioResource = audioResource
+                        Timber.tag(MUSIC_VIDEO_TAG).d(
+                            "audio prefetch ready videoId=%s audioId=%s",
+                            expectedVideoId,
+                            audioSong.id,
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(MUSIC_VIDEO_TAG).d(
+                        "audio prefetch skipped videoId=%s type=%s",
+                        expectedVideoId,
+                        e::class.simpleName,
+                    )
+                }
+            }
+    }
+
     private fun requestVideoMode(wantVideo: Boolean) {
         if (wantVideo && !Settings.shared.musicVideoPlaybackEnabled) return
         val sourceSong = player.currentSong.value ?: return
@@ -272,6 +360,12 @@ internal class AndroidVideoModeController(
         val syncQueueRevision = sync.queueRevision
         val syncTrackRevision = sync.trackRevision
         val wasVideoModeActive = _isVideoModeActive.value
+        if (wantVideo && !wasVideoModeActive) {
+            val curResource = player.currentPlaybackResource.value
+            if (curResource != null && !curResource.hasVideo && curResource.videoId == sourceSong.id) {
+                videoModeOriginalAudioResource = curResource
+            }
+        }
         if (sourceSong.id.startsWith("local_")) {
             Timber.tag(MUSIC_VIDEO_TAG).d(
                 "mode request ignored videoId=%s wantVideo=%s local=%s",
@@ -292,6 +386,8 @@ internal class AndroidVideoModeController(
         videoModeSongId = sourceSong.id
 
         videoModeJob?.cancel()
+        audioPrefetchJob?.cancel()
+        audioPrefetchJob = null
         _isVideoModeResolving.value = true
         Timber.tag(MUSIC_VIDEO_TAG).d(
             "mode request generation=%d sourceVideoId=%s wantVideo=%s sourceIsVideo=%s instance=%d queueRequest=%d positionMs=%d playing=%s playWhenReady=%s",
@@ -426,12 +522,18 @@ internal class AndroidVideoModeController(
 
                     fun canCommit(): Boolean =
                         (!wantVideo || Settings.shared.musicVideoPlaybackEnabled) &&
-                            isCurrentVideoModeTarget(target, generation) &&
-                            (playbackSong.id == sourceSong.id || (!sync.isActive && !AndroidListenTogetherManager.isGuestPlaybackLocked))
+                                isCurrentVideoModeTarget(target, generation) &&
+                                (playbackSong.id == sourceSong.id || (!sync.isActive && !AndroidListenTogetherManager.isGuestPlaybackLocked))
 
                     if (!canCommit()) return@launch
+                    val cachedAudio =
+                        if (!wantVideo) {
+                            videoModeOriginalAudioResource?.takeIf { it.videoId == playbackSong.id && !it.hasVideo }
+                        } else {
+                            null
+                        }
                     val result =
-                        withPlaybackLoading { fetchPlaybackResource(playbackSong, wantVideo) }
+                        cachedAudio ?: withPlaybackLoading { fetchPlaybackResource(playbackSong, wantVideo) }
                     if (!canCommit()) {
                         Timber.tag(MUSIC_VIDEO_TAG).d(
                             "mode result discarded generation=%d targetVideoId=%s reason=stale_target",
@@ -504,6 +606,9 @@ internal class AndroidVideoModeController(
                                 positionMsProvider = { targetPositionFor(player.getRealtimePositionMs()) },
                             )
                         if (committed || !canCommit()) break
+                        if (cachedAudio != null && resource === cachedAudio) {
+                            videoModeOriginalAudioResource = null
+                        }
                         val failure = prepareFailure ?: break
                         val category = failure.media3PlaybackFailureCategory()
                         val decision =
@@ -574,6 +679,9 @@ internal class AndroidVideoModeController(
                         }
                     _isVideoModeActive.value = wantVideo
                     setVideoViewerVisible(wantVideo)
+                    if (wantVideo) {
+                        scheduleAudioCounterpartPrefetch(playbackSong)
+                    }
                     PlaybackEventLog.info(
                         PlaybackEventKind.PLAYER,
                         "Android video mode committed.",
@@ -658,9 +766,12 @@ internal class AndroidVideoModeController(
         videoModeGeneration++
         videoModeJob?.cancel()
         videoModeJob = null
+        audioPrefetchJob?.cancel()
+        audioPrefetchJob = null
         videoModeSongId = null
         videoModePositionMap = null
         videoModeOriginalAudioSong = null
+        videoModeOriginalAudioResource = null
         _isVideoModeActive.value = false
         _isVideoModeResolving.value = false
         if (resetViewerPreference) {
@@ -686,7 +797,7 @@ internal class AndroidVideoModeController(
             songId: String?,
         ): Boolean =
             generation == currentGeneration && this.playbackInstanceId == playbackInstanceId && this.queueRequestId == queueRequestId &&
-                this.songId == songId
+                    this.songId == songId
     }
 }
 

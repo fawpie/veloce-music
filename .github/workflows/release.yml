@@ -1,9 +1,8 @@
 name: Release
 
+# Upstream Metrolist release workflow (manual only in Veloce fork; see veloce-release.yml)
 on:
-  push:
-    tags:
-      - "v*.*.*"
+  workflow_dispatch:
 
 permissions:
   contents: read

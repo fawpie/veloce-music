@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Veloce for YouTube Music</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="vp-shell">
+    <header class="vp-header">
+      <div class="vp-brand">
+        <img src="icons/icon48.png" alt="Veloce" class="vp-logo" />
+        <div>
+          <div class="vp-title">Veloce</div>
+          <div class="vp-sub">for YouTube Music</div>
+        </div>
+      </div>
+      <span class="vp-ver">v1.0</span>
+    </header>
+
+    <section class="vp-card vp-hero-toggle">
+      <div>
+        <div class="vp-card-title" id="lbl-mode-title">Veloce Web Mode</div>
+        <div class="vp-card-desc" id="lbl-mode-desc">3-pane interface on music.youtube.com</div>
+      </div>
+      <label class="vp-switch">
+        <input type="checkbox" id="chk-enabled" />
+        <span class="vp-slider"></span>
+      </label>
+    </section>
+
+    <section class="vp-card">
+      <label class="vp-label" for="sel-preset" id="lbl-preset">Color Preset</label>
+      <select id="sel-preset" class="vp-select"></select>
+
+      <label class="vp-label" for="sel-surface" id="lbl-surface">Surface</label>
+      <select id="sel-surface" class="vp-select"></select>
+
+      <label class="vp-label" for="sel-scene" id="lbl-scene">Ambient Scene</label>
+      <select id="sel-scene" class="vp-select"></select>
+
+      <label class="vp-label" for="sel-lang" id="lbl-lang">Language</label>
+      <select id="sel-lang" class="vp-select"></select>
+    </section>
+
+    <section class="vp-card vp-row-toggle">
+      <div>
+        <div class="vp-card-title" id="lbl-guard">Quality Guard</div>
+        <div class="vp-card-desc" id="lbl-guard-desc">Auto-skip blacklisted radio tracks</div>
+      </div>
+      <label class="vp-switch">
+        <input type="checkbox" id="chk-guard" />
+        <span class="vp-slider"></span>
+      </label>
+    </section>
+
+    <button type="button" id="btn-open-ytm" class="vp-primary-btn">Open YouTube Music</button>
+
+    <div class="vp-footer" id="lbl-cws">100% Chrome Web Store Compliant · Pure UI Enhancement</div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

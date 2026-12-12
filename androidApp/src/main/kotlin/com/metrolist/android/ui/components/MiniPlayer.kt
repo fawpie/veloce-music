@@ -114,6 +114,8 @@ import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.shared.ui.theme.LocalVeloceThemeState
+import com.metrolist.shared.ui.theme.veloceSurface
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
 import com.metrolist.shared.constants.modernMiniPlayerHeight
@@ -677,9 +679,12 @@ internal fun MiniPlayerCard(
             label = "miniPlayerScale",
         )
 
+    val veloceState = LocalVeloceThemeState.current
     val cornerRadius =
         if (useDesktopLayout) {
             0.dp
+        } else if (veloceState.spotifyUiEnabled) {
+            14.dp
         } else if (isModern) {
             modernMiniPlayerHeight(LocalDensity.current) / 2
         } else {
@@ -702,7 +707,7 @@ internal fun MiniPlayerCard(
                     translationX = dragOffset.value.x
                     scaleX = animatedScale.value
                     scaleY = animatedScale.value
-                }.clip(RoundedCornerShape(cornerRadius))
+                }.veloceSurface(shape = RoundedCornerShape(cornerRadius), elevated = true, state = veloceState)
                 .then(if (!isTv && focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .focusProperties { canFocus = !isTv }
                 .testTag("mini_player_card")

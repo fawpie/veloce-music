@@ -25,6 +25,7 @@ import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackSeekSource
+import com.metrolist.shared.playback.QualityGuard
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
 import com.metrolist.shared.playback.isAutoMixQueueSource
@@ -38,6 +39,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -113,6 +117,7 @@ internal class AndroidQueueCoordinator(
 
     @Volatile private var pendingRadioBootstrapSeedId: String? = null
     private var autoLoadMoreJob: Job? = null
+    private var qualityGuardScrubJob: Job? = null
     private val _playlistPage = MutableStateFlow<PlaylistPage?>(null)
     val playlistPageState = _playlistPage.asStateFlow()
     var playlistPage: PlaylistPage?
@@ -806,7 +811,8 @@ internal class AndroidQueueCoordinator(
                         }.mapTo(mutableSetOf(), SongItem::id)
                 songs.filter { song ->
                     song.id !in retainedIds && !isSongBlocked(song.id) &&
-                        (!player.queueSnapshots.value.recommendationsSongsOnly || (!song.isVideoSong && !song.isPodcast))
+                        (!player.queueSnapshots.value.recommendationsSongsOnly || (!song.isVideoSong && !song.isPodcast)) &&
+                        QualityGuard.evaluateFast(song) == null
                 }
             },
             isCurrent = isCurrent,
@@ -938,6 +944,7 @@ internal class AndroidQueueCoordinator(
         isFiniteQueue = false
         pendingRadioBootstrapSeedId = null
         onSave()
+        scheduleQualityGuardScrub()
 
         return additions.isNotEmpty()
     }
@@ -979,6 +986,12 @@ internal class AndroidQueueCoordinator(
         }
         scope.launch {
             player.shuffleEnabled.collect { if (it) schedulePlaylistPage() }
+        }
+        scope.launch {
+            player.currentMediaItemIndex
+                .collect {
+                    scheduleQualityGuardScrub()
+                }
         }
         scope.launch {
             combine(
@@ -1214,8 +1227,69 @@ internal class AndroidQueueCoordinator(
         isFiniteQueue = false
         pendingRadioBootstrapSeedId = null
         onSave()
+        scheduleQualityGuardScrub()
 
         return true
+    }
+
+    private fun scheduleQualityGuardScrub() {
+        qualityGuardScrubJob?.cancel()
+        val settings = Settings.shared
+        if (!settings.qualityGuardEnabled || (!settings.qualityGuardMinViewsEnabled && !settings.qualityGuardMinLikesEnabled)) {
+            return
+        }
+        val sessionId = queueSessionId
+        val currentIndex = player.currentMediaItemIndex.value
+        val queue = player.songQueue.value
+        if (currentIndex !in queue.indices && currentIndex != -1) return
+        val startIndex = (currentIndex + 1).coerceAtLeast(0)
+        val endIndex = minOf(queue.lastIndex, startIndex + 7)
+        if (startIndex > endIndex) return
+
+        val candidates =
+            (startIndex..endIndex)
+                .map { queue[it] }
+                .filter { it.queueSourceTitle.isRecommendationGeneratedQueueSource() }
+        if (candidates.isEmpty()) return
+
+        qualityGuardScrubJob =
+            scope.launch {
+                val rejected =
+                    withContext(Dispatchers.IO) {
+                        coroutineScope {
+                            candidates
+                                .map { song ->
+                                    async {
+                                        QualityGuard.evaluatePopularity(song, settings)?.let { (reason, detail) ->
+                                            Triple(song, reason, detail)
+                                        }
+                                    }
+                                }.awaitAll()
+                                .filterNotNull()
+                        }
+                    }
+                if (rejected.isEmpty() || sessionId != queueSessionId || !PlaybackNetworkStateStore.current.connected) return@launch
+
+                var removedAny = false
+                for ((song, reason, detail) in rejected) {
+                    val liveQueue = player.songQueue.value
+                    val liveCurrent = player.currentMediaItemIndex.value
+                    val upcomingCount = (liveQueue.lastIndex - liveCurrent).coerceAtLeast(0)
+                    if (upcomingCount <= 1) break
+                    val idx = liveQueue.indexOfFirst { it.id == song.id }
+                    if (idx > liveCurrent) {
+                        if (idx == liveCurrent + 1) transitions.cancelNextTrackPreload()
+                        player.removeQueueItem(idx)
+                        QualityGuard.recordBlocked(song, reason, detail)
+                        removedAny = true
+                    }
+                }
+                if (removedAny) {
+                    // Keep removed/rejected song IDs in queuedSongIds so YT radio continuations never re-add them in a loop
+                    queuedSongIds.addAll(player.songQueue.value.map(SongItem::id))
+                    onSave()
+                }
+            }
     }
 
     fun tryStartPreloadedNextAtEof(completedPlaybackInstanceId: Long): Boolean {

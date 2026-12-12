@@ -88,6 +88,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         tone = SettingsTone.ORANGE,
         subtitle = stringResource(Res.string.settings_appearance_overview),
     ) {
+        group("veloceStudio", stringResource(Res.string.veloce_theme_studio_title)) {
+            custom(
+                id = "veloceThemeStudio",
+                title = stringResource(Res.string.veloce_theme_studio_title),
+            ) {
+                VeloceThemeStudio(
+                    onAccentChanged = { color -> host.onSeedColorSelected(color) },
+                )
+            }
+        }
         group("theme", stringResource(Res.string.appearance_theme)) {
             choice(
                 id = "themeMode",

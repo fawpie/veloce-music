@@ -1,13 +1,7 @@
 name: Nightly
 
+# Upstream Metrolist nightly workflow (manual only in Veloce fork)
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - 'fastlane/**'
-      - 'assets/**'
   workflow_dispatch:
 
 permissions:
