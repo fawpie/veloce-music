@@ -20,6 +20,7 @@ export interface FullscreenCallbacks {
   onScrubDelta: (deltaSec: number) => void;
   onHoldPause: (paused: boolean) => void;
   onSelectScene: (scene: VeloceVisualScene) => void;
+  onOpenLyricShare: (activeIdx: number) => void;
 }
 
 function formatTime(sec: number): string {
@@ -37,6 +38,9 @@ export class FullscreenStageOverlay {
   private deckRenderer: InteractiveDeckRenderer;
   private videoCanvas: HTMLCanvasElement;
   private videoCtx: CanvasRenderingContext2D | null;
+  private videoFallbackWrap: HTMLElement;
+  private videoFallbackImg: HTMLImageElement;
+  private videoFallbackBadge: HTMLElement;
   private coverImg: HTMLImageElement;
   private coverWrap: HTMLElement;
   private deckWrap: HTMLElement;
@@ -49,6 +53,7 @@ export class FullscreenStageOverlay {
   private seekInput: HTMLInputElement;
   private lyricsContainer: HTMLElement;
   private sceneBar: HTMLElement;
+  private shareBtn: HTMLButtonElement;
   private closeBtn: HTMLButtonElement;
 
   private settings: VeloceSettings;
@@ -57,6 +62,7 @@ export class FullscreenStageOverlay {
   private isOpen = false;
   private lyrics: LyricsResult = { source: 'none', synced: false, lines: [], plainText: '' };
   private lastActiveIdx = -1;
+  private lastKaraokeSetting: boolean;
   private videoRafId: number | null = null;
   private lastDuration = 0;
   private isSeeking = false;
@@ -69,6 +75,7 @@ export class FullscreenStageOverlay {
     callbacks: FullscreenCallbacks,
   ) {
     this.settings = settings;
+    this.lastKaraokeSetting = settings.karaokeHighlight;
     this.callbacks = callbacks;
     this.getVideo = getVideo;
 
@@ -80,6 +87,7 @@ export class FullscreenStageOverlay {
     this.element.appendChild(this.bgCanvas);
     this.sceneRenderer = new AmbientSceneRenderer(this.bgCanvas, palette);
     this.sceneRenderer.setScene(settings.visualScene);
+    this.sceneRenderer.setBatterySaver(settings.batterySaver);
 
     const inner = document.createElement('div');
     inner.className = 'v-fs-inner';
@@ -91,11 +99,23 @@ export class FullscreenStageOverlay {
     this.sceneBar = document.createElement('div');
     this.sceneBar.className = 'v-fs-scene-strip';
 
+    const topRight = document.createElement('div');
+    topRight.className = 'v-fs-top-actions';
+
+    this.shareBtn = document.createElement('button');
+    this.shareBtn.type = 'button';
+    this.shareBtn.className = 'v-pill-btn';
+    this.shareBtn.addEventListener('click', () =>
+      this.callbacks.onOpenLyricShare(Math.max(0, this.lastActiveIdx)),
+    );
+
     this.closeBtn = document.createElement('button');
     this.closeBtn.type = 'button';
     this.closeBtn.className = 'v-pill-btn v-fs-close';
     this.closeBtn.addEventListener('click', () => this.close());
-    topBar.append(this.sceneBar, this.closeBtn);
+
+    topRight.append(this.shareBtn, this.closeBtn);
+    topBar.append(this.sceneBar, topRight);
     inner.appendChild(topBar);
 
     // Main 2-column stage
@@ -127,7 +147,17 @@ export class FullscreenStageOverlay {
     this.videoCanvas = document.createElement('canvas');
     this.videoCanvas.className = 'v-fs-video-canvas';
     this.videoCtx = this.videoCanvas.getContext('2d');
-    this.videoWrap.appendChild(this.videoCanvas);
+
+    this.videoFallbackWrap = document.createElement('div');
+    this.videoFallbackWrap.className = 'v-fs-cover-wrap v-video-fallback';
+    this.videoFallbackImg = document.createElement('img');
+    this.videoFallbackImg.className = 'v-fs-cover';
+    this.videoFallbackImg.alt = '';
+    this.videoFallbackBadge = document.createElement('span');
+    this.videoFallbackBadge.className = 'v-video-fallback-badge';
+    this.videoFallbackWrap.append(this.videoFallbackImg, this.videoFallbackBadge);
+
+    this.videoWrap.append(this.videoCanvas, this.videoFallbackWrap);
 
     this.titleEl = document.createElement('h1');
     this.titleEl.className = 'v-fs-title';
@@ -186,7 +216,15 @@ export class FullscreenStageOverlay {
 
     controls.append(prevBtn, this.playBtn, nextBtn);
 
-    leftCol.append(this.coverWrap, this.deckWrap, this.videoWrap, this.titleEl, this.artistEl, seekRow, controls);
+    leftCol.append(
+      this.coverWrap,
+      this.deckWrap,
+      this.videoWrap,
+      this.titleEl,
+      this.artistEl,
+      seekRow,
+      controls,
+    );
 
     // Right column: Karaoke lyrics
     const rightCol = document.createElement('div');
@@ -200,16 +238,15 @@ export class FullscreenStageOverlay {
 
     this.keyHandler = (e: KeyboardEvent) => {
       if (!this.isOpen) return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key === 'Escape') {
         e.preventDefault();
         this.close();
-      } else if (e.key === ' ' && (e.target as HTMLElement)?.tagName !== 'INPUT') {
-        e.preventDefault();
-        this.callbacks.onTogglePlay();
-      } else if (e.key === 'ArrowRight') {
+      } else if (e.key === 'ArrowRight' && !e.shiftKey) {
         e.preventDefault();
         this.callbacks.onScrubDelta(5);
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' && !e.shiftKey) {
         e.preventDefault();
         this.callbacks.onScrubDelta(-5);
       }
@@ -233,7 +270,10 @@ export class FullscreenStageOverlay {
   }
 
   applyLabels(): void {
-    this.closeBtn.innerHTML = `${ICONS.exitFullscreen}<span>${t(this.settings.locale, 'exitFullscreen')}</span>`;
+    const loc = this.settings.locale;
+    this.shareBtn.innerHTML = `${ICONS.share}<span>${t(loc, 'shareLyricCard')}</span>`;
+    this.closeBtn.innerHTML = `${ICONS.exitFullscreen}<span>${t(loc, 'exitFullscreen')}</span>`;
+    this.videoFallbackBadge.textContent = t(loc, 'videoUnavailableBadge');
     this.renderSceneStrip();
   }
 
@@ -255,15 +295,26 @@ export class FullscreenStageOverlay {
     this.callbacks.onClose();
   }
 
+  toggle(): void {
+    if (this.isOpen) this.close();
+    else this.open();
+  }
+
   getIsOpen(): boolean {
     return this.isOpen;
   }
 
   updateSettings(settings: VeloceSettings): void {
+    const karaokeChanged = settings.karaokeHighlight !== this.lastKaraokeSetting;
+    this.lastKaraokeSetting = settings.karaokeHighlight;
     this.settings = settings;
     this.sceneRenderer.setScene(settings.visualScene);
+    this.sceneRenderer.setBatterySaver(settings.batterySaver);
     this.applyLabels();
     if (this.isOpen) this.syncVisualMode();
+    if (karaokeChanged && this.lyrics.lines.length > 0) {
+      this.setLyrics(this.lyrics);
+    }
   }
 
   updatePalette(palette: VelocePalette): void {
@@ -280,6 +331,7 @@ export class FullscreenStageOverlay {
 
     if (track.artworkUrl && this.coverImg.src !== track.artworkUrl) {
       this.coverImg.src = track.artworkUrl;
+      this.videoFallbackImg.src = track.artworkUrl;
     }
 
     const pct = track.duration > 0 ? track.currentTime / track.duration : 0;
@@ -332,11 +384,15 @@ export class FullscreenStageOverlay {
         this.videoRafId = null;
         return;
       }
-      if (!document.hidden && now - lastDraw >= 32) {
+      const interval = this.settings.batterySaver ? 66 : 32;
+      if (!document.hidden && now - lastDraw >= interval) {
         lastDraw = now;
         const vid = this.getVideo();
         const ctx = this.videoCtx;
-        if (ctx && vid && vid.readyState >= 2 && vid.videoWidth > 0 && vid.videoHeight > 0) {
+        const hasLiveStream = Boolean(vid && vid.readyState >= 2 && vid.videoWidth > 160 && vid.videoHeight > 90);
+        if (hasLiveStream && ctx && vid) {
+          this.videoCanvas.style.display = 'block';
+          this.videoFallbackWrap.style.display = 'none';
           const w = 640;
           const h = Math.round((w * vid.videoHeight) / vid.videoWidth);
           if (this.videoCanvas.width !== w || this.videoCanvas.height !== h) {
@@ -348,6 +404,9 @@ export class FullscreenStageOverlay {
           } catch {
             // Ignore
           }
+        } else {
+          this.videoCanvas.style.display = 'none';
+          this.videoFallbackWrap.style.display = 'flex';
         }
       }
       this.videoRafId = requestAnimationFrame(draw);
@@ -366,6 +425,7 @@ export class FullscreenStageOverlay {
     this.lyrics = result;
     this.lastActiveIdx = -1;
     this.lyricsContainer.innerHTML = '';
+    this.shareBtn.style.display = result.lines.length > 0 ? 'inline-flex' : 'none';
 
     if (result.lines.length === 0) {
       this.lyricsContainer.innerHTML = `<div class="v-empty-note v-fs-empty">${t(this.settings.locale, 'lyricsNotFound')}</div>`;
@@ -409,8 +469,11 @@ export class FullscreenStageOverlay {
     if (activeIdx !== this.lastActiveIdx) {
       this.lastActiveIdx = activeIdx;
       rows.forEach((row, idx) => {
+        const dist = activeIdx >= 0 ? Math.abs(idx - activeIdx) : 0;
         row.classList.toggle('is-active', idx === activeIdx);
         row.classList.toggle('is-past', idx < activeIdx);
+        row.classList.toggle('is-near', activeIdx >= 0 && dist === 1);
+        row.classList.toggle('is-far', activeIdx >= 0 && dist >= 2);
       });
       if (activeIdx >= 0 && rows[activeIdx]) {
         rows[activeIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -422,7 +485,12 @@ export class FullscreenStageOverlay {
       words.forEach((wEl) => {
         const s = parseFloat(wEl.dataset.start ?? '0');
         const e = parseFloat(wEl.dataset.end ?? '0');
-        const pct = timeSec <= s ? 0 : timeSec >= e ? 100 : ((timeSec - s) / Math.max(0.05, e - s)) * 100;
+        const pct =
+          timeSec <= s
+            ? 0
+            : timeSec >= e
+              ? 100
+              : ((timeSec - s) / Math.max(0.05, e - s)) * 100;
         wEl.style.setProperty('--v-word-fill', `${pct.toFixed(1)}%`);
         wEl.classList.toggle('is-sung', pct > 2);
       });

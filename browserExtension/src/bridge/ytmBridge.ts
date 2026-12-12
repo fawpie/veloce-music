@@ -15,6 +15,11 @@ function cleanText(el: Element | null | undefined): string {
   return (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
+export interface VideoSwitchResult {
+  switched: boolean;
+  unavailable: boolean;
+}
+
 export class YtmBridge {
   private lastTrackSignature = '';
   private shelfCache: ShelfSection[] = [];
@@ -22,6 +27,11 @@ export class YtmBridge {
   private observer: MutationObserver | null = null;
   private shelfDebounceTimer: number | null = null;
   private onShelvesChanged: ((sections: ShelfSection[]) => void) | null = null;
+
+  // Guarded auto-resume watcher state for Song <-> Video switches
+  private resumeTimers: number[] = [];
+  private resumeCleanupFns: Array<() => void> = [];
+  private userCancelledResume = false;
 
   start(onShelvesChanged: (sections: ShelfSection[]) => void): void {
     this.onShelvesChanged = onShelvesChanged;
@@ -51,6 +61,7 @@ export class YtmBridge {
   }
 
   stop(): void {
+    this.cancelResumeWatcher();
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;
@@ -61,12 +72,82 @@ export class YtmBridge {
     }
   }
 
+  private cancelResumeWatcher(): void {
+    for (const id of this.resumeTimers) {
+      window.clearTimeout(id);
+    }
+    this.resumeTimers = [];
+    for (const fn of this.resumeCleanupFns) {
+      try {
+        fn();
+      } catch {
+        // Ignore
+      }
+    }
+    this.resumeCleanupFns = [];
+  }
+
+  private installAutoResumeWatcher(initialVideo: HTMLVideoElement | null): void {
+    this.cancelResumeWatcher();
+    this.userCancelledResume = false;
+
+    const tryResume = () => {
+      if (this.userCancelledResume) return;
+      const vid = this.getVideoElement() ?? initialVideo;
+      if (!vid) return;
+      if (vid.paused && !vid.ended) {
+        void vid.play().catch(() => {});
+      }
+    };
+
+    const targetVideo = initialVideo ?? this.getVideoElement();
+    if (targetVideo) {
+      const onReady = () => tryResume();
+      targetVideo.addEventListener('canplay', onReady);
+      targetVideo.addEventListener('loadeddata', onReady);
+      this.resumeCleanupFns.push(() => {
+        targetVideo.removeEventListener('canplay', onReady);
+        targetVideo.removeEventListener('loadeddata', onReady);
+      });
+    }
+
+    for (const delay of [250, 650, 1300]) {
+      const timerId = window.setTimeout(() => {
+        tryResume();
+      }, delay);
+      this.resumeTimers.push(timerId);
+    }
+
+    const finalCleanup = window.setTimeout(() => {
+      this.cancelResumeWatcher();
+    }, 2200);
+    this.resumeTimers.push(finalCleanup);
+  }
+
   getVideoElement(): HTMLVideoElement | null {
     return (
       document.querySelector<HTMLVideoElement>('video.video-stream.html5-main-video') ??
       document.querySelector<HTMLVideoElement>('#movie_player video') ??
       document.querySelector<HTMLVideoElement>('video')
     );
+  }
+
+  applyPlaybackRate(rate: number, preservesPitch: boolean): void {
+    const video = this.getVideoElement() as
+      | (HTMLVideoElement & {
+          preservesPitch?: boolean;
+          mozPreservesPitch?: boolean;
+          webkitPreservesPitch?: boolean;
+        })
+      | null;
+    if (!video) return;
+    const clamped = Math.max(0.5, Math.min(2.0, rate));
+    if (Math.abs(video.playbackRate - clamped) > 0.005) {
+      video.playbackRate = clamped;
+    }
+    if ('preservesPitch' in video) video.preservesPitch = preservesPitch;
+    if ('mozPreservesPitch' in video) video.mozPreservesPitch = preservesPitch;
+    if ('webkitPreservesPitch' in video) video.webkitPreservesPitch = preservesPitch;
   }
 
   getTrackState(): TrackState {
@@ -116,7 +197,6 @@ export class YtmBridge {
     const volume = video ? video.volume : 1;
     const isMuted = video ? video.muted : false;
 
-    // Like / dislike status
     let likeStatus: TrackState['likeStatus'] = 'NONE';
     const likeRenderer = playerBar?.querySelector('ytmusic-like-button-renderer');
     const likeAttr = likeRenderer?.getAttribute('like-status');
@@ -133,7 +213,6 @@ export class YtmBridge {
       else if (dislikePressed === 'true') likeStatus = 'DISLIKED';
     }
 
-    // Shuffle / repeat status
     const shuffleBtn = playerBar?.querySelector<HTMLElement>('.shuffle button, tp-yt-paper-icon-button.shuffle');
     const shuffle =
       shuffleBtn?.getAttribute('aria-pressed') === 'true' ||
@@ -170,6 +249,12 @@ export class YtmBridge {
   }
 
   togglePlayPause(): void {
+    const video = this.getVideoElement();
+    if (video && !video.paused) {
+      // User is manually pausing: cancel any pending auto-resume immediately
+      this.userCancelledResume = true;
+      this.cancelResumeWatcher();
+    }
     const playBtn = document.querySelector<HTMLElement>(
       'ytmusic-player-bar #play-pause-button, ytmusic-player-bar .play-pause-button',
     );
@@ -177,13 +262,16 @@ export class YtmBridge {
       playBtn.click();
       return;
     }
-    const video = this.getVideoElement();
     if (!video) return;
     if (video.paused) void video.play();
     else video.pause();
   }
 
   setPaused(paused: boolean): void {
+    if (paused) {
+      this.userCancelledResume = true;
+      this.cancelResumeWatcher();
+    }
     const video = this.getVideoElement();
     if (!video) return;
     if (paused && !video.paused) video.pause();
@@ -260,16 +348,86 @@ export class YtmBridge {
   }
 
   /**
-   * Attempts to switch YT Music's Song/Video toggle when available for the current track.
+   * Switches YT Music's Song <-> Video toggle safely without pausing playback.
+   * Explicitly targets .song-button / .video-button inside ytmusic-av-toggle,
+   * respects disabled state & current playback-mode, and guards against YTM's
+   * ATV<->OMV swap pausing the <video> element.
    */
-  requestSongVideoMode(mode: 'SONG' | 'VIDEO'): void {
-    const toggle = document.querySelector('ytmusic-av-toggle');
-    if (!toggle) return;
-    const buttons = Array.from(toggle.querySelectorAll<HTMLElement>('.song-button, .video-button, button'));
-    if (buttons.length >= 2) {
-      const target = mode === 'SONG' ? buttons[0] : buttons[1];
-      target?.click();
+  requestSongVideoMode(mode: 'SONG' | 'VIDEO'): VideoSwitchResult {
+    const toggle = document.querySelector<HTMLElement>('ytmusic-av-toggle');
+    if (!toggle) {
+      return { switched: false, unavailable: mode === 'VIDEO' };
     }
+
+    if (
+      toggle.hasAttribute('disabled') ||
+      toggle.getAttribute('aria-disabled') === 'true' ||
+      toggle.hasAttribute('hidden')
+    ) {
+      return { switched: false, unavailable: true };
+    }
+
+    const currentModeAttr = (toggle.getAttribute('playback-mode') ?? '').toUpperCase();
+    if (
+      (mode === 'VIDEO' && currentModeAttr === 'OMV_PREFERRED') ||
+      (mode === 'SONG' && currentModeAttr === 'ATV_PREFERRED')
+    ) {
+      return { switched: false, unavailable: false };
+    }
+
+    // Explicitly pick .song-button or .video-button first
+    let target: HTMLElement | null = toggle.querySelector<HTMLElement>(
+      mode === 'SONG' ? '.song-button' : '.video-button',
+    );
+
+    // Fallback 1: aria-label match inside ytmusic-av-toggle
+    if (!target) {
+      const labeled = Array.from(toggle.querySelectorAll<HTMLElement>('[aria-label]'));
+      const re = mode === 'SONG' ? /song|audio|şarkı|titel|canción|трек/i : /video|klip|vidéo|видео/i;
+      target = labeled.find((el) => re.test(el.getAttribute('aria-label') ?? '')) ?? null;
+    }
+
+    // Fallback 2: first two direct toggle children
+    if (!target) {
+      const container = toggle.querySelector<HTMLElement>('.av-toggle, .toggle-container') ?? toggle;
+      const directButtons = Array.from(container.children).filter(
+        (el): el is HTMLElement =>
+          el instanceof HTMLElement &&
+          !el.classList.contains('toggle-background') &&
+          (el.tagName === 'BUTTON' ||
+            el.getAttribute('role') === 'button' ||
+            el.classList.contains('song-button') ||
+            el.classList.contains('video-button')),
+      );
+      if (directButtons.length >= 2) {
+        target = mode === 'SONG' ? directButtons[0] : directButtons[1];
+      }
+    }
+
+    if (!target) {
+      return { switched: false, unavailable: true };
+    }
+
+    if (
+      target.hasAttribute('disabled') ||
+      target.getAttribute('aria-disabled') === 'true' ||
+      target.getAttribute('aria-pressed') === 'true'
+    ) {
+      const isAlreadyPressed = target.getAttribute('aria-pressed') === 'true';
+      return { switched: false, unavailable: !isAlreadyPressed };
+    }
+
+    const video = this.getVideoElement();
+    const wasPlaying = Boolean(video && !video.paused && !video.ended);
+
+    const clickEl = target.querySelector<HTMLElement>('button') ?? target;
+    clickEl.click();
+
+    if (wasPlaying) {
+      this.installAutoResumeWatcher(video);
+    }
+
+    return { switched: true, unavailable: false };
   }
 
   navigateYtmRoute(route: 'home' | 'explore' | 'library'): void {
@@ -279,7 +437,6 @@ export class YtmBridge {
       library: ['/library', '/library/playlists'],
     };
 
-    // Prefer clicking native YT Music guide entry so Polymer router handles SPA transition cleanly
     const guideEntries = Array.from(
       document.querySelectorAll<HTMLElement>(
         'ytmusic-guide-entry-renderer, ytmusic-pivot-bar-item-renderer',
@@ -310,7 +467,6 @@ export class YtmBridge {
     const trimmed = query.trim();
     if (!trimmed) return;
 
-    // Try driving native YT Music search input first for instant SPA navigation
     const searchBox = document.querySelector<HTMLElement>('ytmusic-search-box');
     const input = searchBox?.querySelector<HTMLInputElement>('input#input, input');
     if (input) {
@@ -365,7 +521,6 @@ export class YtmBridge {
     const containers = Array.from(document.querySelectorAll<HTMLElement>(containerSelectors.join(',')));
 
     containers.forEach((secEl, secIdx) => {
-      // Skip hidden/detached or player-side shelves
       if (secEl.closest('ytmusic-player-page')) return;
 
       const headerTitle = cleanText(

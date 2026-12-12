@@ -1,11 +1,13 @@
 import { t } from '../i18n';
-import { applyPaletteToRoot } from '../theme/presets';
+import type { ListeningStatsSnapshot } from '../stats/statsStore';
+import { applyPaletteToRoot, applyVisualSettingsToRoot } from '../theme/presets';
 import type {
   LyricsResult,
   QualitySkipEntry,
   QueueItem,
   ShelfItem,
   ShelfSection,
+  SleepTimerState,
   TrackState,
   VeloceCenterTab,
   VelocePalette,
@@ -15,6 +17,8 @@ import type { GenreNode } from '../visuals/genreGlobe';
 import { CenterWorkspace } from './centerViews';
 import { FullscreenStageOverlay } from './fullscreenStage';
 import { ICONS, VELOCE_LOGO_SVG } from './icons';
+import { LyricShareModal } from './lyricShareModal';
+import { OnboardingModal } from './onboardingModal';
 import { RightStagePane } from './rightStage';
 
 export interface ShellCallbacks {
@@ -24,8 +28,10 @@ export interface ShellCallbacks {
   onRefreshFeed: () => void;
   onClickShelfItem: (item: ShelfItem) => void;
   onSelectGenre: (genre: GenreNode) => void;
+  onLaunchGenreBlend: (genres: GenreNode[]) => void;
   onUpdateSettings: (partial: Partial<VeloceSettings>) => void;
   onResetDefaults: () => void;
+  onClearStats: () => void;
   onTogglePlay: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -40,6 +46,7 @@ export interface ShellCallbacks {
   onToggleRepeat: () => void;
   onPlayQueueItem: (item: QueueItem) => void;
   onStageModeChange: (mode: 'SONG' | 'VIDEO') => void;
+  onSetSleepTimer: (mode: SleepTimerState['mode'], minutes?: number) => void;
 }
 
 function formatTime(sec: number): string {
@@ -55,6 +62,8 @@ export class VeloceShell {
   readonly center: CenterWorkspace;
   readonly rightStage: RightStagePane;
   readonly fullscreen: FullscreenStageOverlay;
+  readonly shareModal: LyricShareModal;
+  readonly onboardingModal: OnboardingModal;
 
   private sidebarEl: HTMLElement;
   private collapseBtn: HTMLButtonElement;
@@ -79,6 +88,11 @@ export class VeloceShell {
   private timeCurEl: HTMLElement;
   private timeDurEl: HTMLElement;
   private seekInput: HTMLInputElement;
+  private sleepBtn: HTMLButtonElement;
+  private sleepBadge: HTMLElement;
+  private sleepPopover: HTMLElement;
+  private speedBtn: HTMLButtonElement;
+  private speedPopover: HTMLElement;
   private volBtn: HTMLButtonElement;
   private volInput: HTMLInputElement;
   private rightToggleBtn: HTMLButtonElement;
@@ -88,8 +102,12 @@ export class VeloceShell {
   private callbacks: ShellCallbacks;
   private isSeeking = false;
   private lastDuration = 0;
+  private lastTrack: TrackState | null = null;
+  private lastLyrics: LyricsResult = { source: 'none', synced: false, lines: [], plainText: '' };
   private lastLikeStatus: TrackState['likeStatus'] = 'NONE';
   private lastLikeStyle: VeloceSettings['likeStyle'];
+  private sleepState: SleepTimerState = { mode: 'OFF', endTimestamp: 0 };
+  private docClickHandler: (e: MouseEvent) => void;
 
   constructor(
     settings: VeloceSettings,
@@ -105,6 +123,7 @@ export class VeloceShell {
     this.root = document.createElement('div');
     this.root.id = 'veloce-root';
     applyPaletteToRoot(this.root, palette, settings.surfaceStyle);
+    applyVisualSettingsToRoot(this.root, settings);
 
     // 2. Classic YT Music floating restore pill
     this.classicPill = document.createElement('button');
@@ -146,7 +165,6 @@ export class VeloceShell {
     this.refreshBtn.innerHTML = ICONS.refresh;
     this.refreshBtn.addEventListener('click', () => this.callbacks.onRefreshFeed());
 
-    // Prominent 1-click Veloce / Classic YT Music toggle pill
     const modeSwitch = document.createElement('div');
     modeSwitch.className = 'v-mode-switch';
     this.modeToggleVeloceBtn = document.createElement('button');
@@ -178,8 +196,7 @@ export class VeloceShell {
       { tab: 'search', icon: ICONS.search, labelKey: 'navSearch' },
       { tab: 'library', icon: ICONS.library, labelKey: 'navLibrary' },
       { tab: 'globe', icon: ICONS.globe, labelKey: 'navGlobe' },
-      { tab: 'theme', icon: ICONS.theme, labelKey: 'navTheme' },
-      { tab: 'quality', icon: ICONS.shield, labelKey: 'navQuality' },
+      { tab: 'stats', icon: ICONS.stats, labelKey: 'navStats' },
       { tab: 'settings', icon: ICONS.settings, labelKey: 'navSettings' },
     ];
 
@@ -207,12 +224,30 @@ export class VeloceShell {
     );
     this.sidebarEl.append(navList, this.collapseBtn);
 
+    // Modals
+    this.shareModal = new LyricShareModal(settings.locale, palette, (msg) => this.showToast(msg));
+    this.onboardingModal = new OnboardingModal(settings, {
+      onUpdateSettings: callbacks.onUpdateSettings,
+      onComplete: () => this.showToast(t(this.settings.locale, 'onbCompletedToast')),
+    });
+
+    const openShareCard = (activeIdx: number) => {
+      if (!this.lastTrack || this.lastLyrics.lines.length === 0) {
+        this.showToast(t(this.settings.locale, 'lyricsNotFound'));
+        return;
+      }
+      this.shareModal.open(this.lastTrack, this.lastLyrics, activeIdx);
+    };
+
     this.center = new CenterWorkspace(settings, palette, {
       onClickShelfItem: callbacks.onClickShelfItem,
       onRefreshFeed: callbacks.onRefreshFeed,
       onSelectGenre: callbacks.onSelectGenre,
+      onLaunchGenreBlend: callbacks.onLaunchGenreBlend,
       onUpdateSettings: callbacks.onUpdateSettings,
       onResetDefaults: callbacks.onResetDefaults,
+      onReplayOnboarding: () => this.onboardingModal.open(0),
+      onClearStats: callbacks.onClearStats,
     });
 
     this.rightStage = new RightStagePane(settings, palette, getVideo, {
@@ -222,6 +257,7 @@ export class VeloceShell {
       onHoldPause: callbacks.onHoldPause,
       onPlayQueueItem: callbacks.onPlayQueueItem,
       onOpenFullscreen: () => this.fullscreen.open(),
+      onOpenLyricShare: openShareCard,
     });
 
     body.append(this.sidebarEl, this.center.element, this.rightStage.element);
@@ -230,7 +266,7 @@ export class VeloceShell {
     const dock = document.createElement('footer');
     dock.className = 'v-player-dock v-surface';
 
-    // Dock Left: Artwork + Title/Artist + Like style
+    // Dock Left
     const dockLeft = document.createElement('div');
     dockLeft.className = 'v-dock-left';
     this.dockArt = document.createElement('img');
@@ -250,7 +286,7 @@ export class VeloceShell {
     this.likeContainer.className = 'v-dock-like-wrap';
     dockLeft.append(this.dockArt, dockMeta, this.likeContainer);
 
-    // Dock Center: Transport + Elastic Seekbar
+    // Dock Center
     const dockCenter = document.createElement('div');
     dockCenter.className = 'v-dock-center';
     const transport = document.createElement('div');
@@ -323,9 +359,46 @@ export class VeloceShell {
     seekRow.append(this.timeCurEl, this.seekInput, this.timeDurEl);
     dockCenter.append(transport, seekRow);
 
-    // Dock Right: Volume + Right Pane Toggle + Fullscreen Stage
+    // Dock Right: Speed Pill + Sleep Timer + Volume + Right Pane Toggle + Fullscreen
     const dockRight = document.createElement('div');
     dockRight.className = 'v-dock-right';
+
+    // Speed / Pitch quick pill + popover
+    const speedWrap = document.createElement('div');
+    speedWrap.className = 'v-popover-anchor';
+    this.speedBtn = document.createElement('button');
+    this.speedBtn.type = 'button';
+    this.speedBtn.className = 'v-dock-pill-btn';
+    this.speedBtn.textContent = `${settings.playbackRate.toFixed(2).replace(/\.00$/, '.0')}×`;
+    this.speedBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.sleepPopover.classList.remove('is-open');
+      this.speedPopover.classList.toggle('is-open');
+    });
+    this.speedPopover = document.createElement('div');
+    this.speedPopover.className = 'v-dock-popover v-surface';
+    this.speedPopover.addEventListener('click', (e) => e.stopPropagation());
+    speedWrap.append(this.speedBtn, this.speedPopover);
+
+    // Sleep timer button + popover
+    const sleepWrap = document.createElement('div');
+    sleepWrap.className = 'v-popover-anchor';
+    this.sleepBtn = document.createElement('button');
+    this.sleepBtn.type = 'button';
+    this.sleepBtn.className = 'v-dock-pill-btn v-sleep-trigger';
+    this.sleepBadge = document.createElement('span');
+    this.sleepBadge.className = 'v-sleep-countdown';
+    this.sleepBtn.innerHTML = ICONS.moon;
+    this.sleepBtn.appendChild(this.sleepBadge);
+    this.sleepBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.speedPopover.classList.remove('is-open');
+      this.sleepPopover.classList.toggle('is-open');
+    });
+    this.sleepPopover = document.createElement('div');
+    this.sleepPopover.className = 'v-dock-popover v-surface';
+    this.sleepPopover.addEventListener('click', (e) => e.stopPropagation());
+    sleepWrap.append(this.sleepBtn, this.sleepPopover);
 
     this.volBtn = document.createElement('button');
     this.volBtn.type = 'button';
@@ -347,7 +420,7 @@ export class VeloceShell {
 
     this.rightToggleBtn = document.createElement('button');
     this.rightToggleBtn.type = 'button';
-    this.rightToggleBtn.className = 'v-icon-btn';
+    this.rightToggleBtn.className = 'v-icon-btn v-sm';
     this.rightToggleBtn.innerHTML = ICONS.panelRight;
     this.rightToggleBtn.addEventListener('click', () =>
       this.callbacks.onUpdateSettings({ rightPaneOpen: !this.settings.rightPaneOpen }),
@@ -355,14 +428,21 @@ export class VeloceShell {
 
     this.fsBtn = document.createElement('button');
     this.fsBtn.type = 'button';
-    this.fsBtn.className = 'v-icon-btn';
+    this.fsBtn.className = 'v-icon-btn v-sm';
     this.fsBtn.innerHTML = ICONS.fullscreen;
     this.fsBtn.addEventListener('click', () => this.fullscreen.open());
 
-    dockRight.append(this.volBtn, this.volInput, this.rightToggleBtn, this.fsBtn);
+    dockRight.append(
+      speedWrap,
+      sleepWrap,
+      this.volBtn,
+      this.volInput,
+      this.rightToggleBtn,
+      this.fsBtn,
+    );
     dock.append(dockLeft, dockCenter, dockRight);
 
-    // 6. Full-Screen Ambient Stage Overlay + Toast
+    // 6. Full-Screen Ambient Stage Overlay + Modals + Toast
     this.fullscreen = new FullscreenStageOverlay(settings, palette, getVideo, {
       onClose: () => {},
       onTogglePlay: callbacks.onTogglePlay,
@@ -372,16 +452,138 @@ export class VeloceShell {
       onScrubDelta: callbacks.onScrubDelta,
       onHoldPause: callbacks.onHoldPause,
       onSelectScene: (scene) => callbacks.onUpdateSettings({ visualScene: scene }),
+      onOpenLyricShare: openShareCard,
     });
 
     this.toastEl = document.createElement('div');
     this.toastEl.className = 'v-toast';
 
-    this.root.append(header, body, dock, this.fullscreen.element, this.toastEl);
+    this.root.append(
+      header,
+      body,
+      dock,
+      this.fullscreen.element,
+      this.shareModal.element,
+      this.onboardingModal.element,
+      this.toastEl,
+    );
+
+    this.docClickHandler = () => {
+      this.sleepPopover.classList.remove('is-open');
+      this.speedPopover.classList.remove('is-open');
+    };
+    document.addEventListener('click', this.docClickHandler);
 
     this.renderLikeControls('NONE');
+    this.renderSleepPopover();
+    this.renderSpeedPopover();
     this.applySettings(settings);
     this.setActiveTab('home');
+  }
+
+  private renderSleepPopover(): void {
+    const loc = this.settings.locale;
+    this.sleepPopover.innerHTML = '';
+    const title = document.createElement('div');
+    title.className = 'v-pop-title';
+    title.textContent = t(loc, 'sleepTimerTitle');
+    this.sleepPopover.appendChild(title);
+
+    const opts: Array<{ label: string; mode: SleepTimerState['mode']; mins?: number; active: boolean }> = [
+      { label: t(loc, 'sleepOff'), mode: 'OFF', active: this.sleepState.mode === 'OFF' },
+      { label: '15m', mode: 'MINUTES', mins: 15, active: false },
+      { label: '30m', mode: 'MINUTES', mins: 30, active: false },
+      { label: '45m', mode: 'MINUTES', mins: 45, active: false },
+      { label: '60m', mode: 'MINUTES', mins: 60, active: false },
+      {
+        label: t(loc, 'sleepEndOfTrack'),
+        mode: 'END_OF_TRACK',
+        active: this.sleepState.mode === 'END_OF_TRACK',
+      },
+    ];
+
+    const grid = document.createElement('div');
+    grid.className = 'v-pop-grid';
+    for (const o of opts) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `v-choice-chip${o.active ? ' is-active' : ''}`;
+      btn.textContent = o.label;
+      btn.addEventListener('click', () => {
+        this.callbacks.onSetSleepTimer(o.mode, o.mins);
+        this.sleepPopover.classList.remove('is-open');
+      });
+      grid.appendChild(btn);
+    }
+    this.sleepPopover.appendChild(grid);
+  }
+
+  private renderSpeedPopover(): void {
+    const loc = this.settings.locale;
+    const rate = this.settings.playbackRate;
+    this.speedPopover.innerHTML = '';
+
+    const title = document.createElement('div');
+    title.className = 'v-pop-title';
+    title.textContent = `${t(loc, 'playbackSpeedTitle')} · ${rate.toFixed(2)}×`;
+    this.speedPopover.appendChild(title);
+
+    const grid = document.createElement('div');
+    grid.className = 'v-pop-grid';
+    for (const preset of [0.75, 1.0, 1.25, 1.5]) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `v-choice-chip${Math.abs(rate - preset) < 0.01 ? ' is-active' : ''}`;
+      btn.textContent = `${preset}×`;
+      btn.addEventListener('click', () =>
+        this.callbacks.onUpdateSettings({ playbackRate: preset }),
+      );
+      grid.appendChild(btn);
+    }
+    this.speedPopover.appendChild(grid);
+
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.className = 'v-seek-slider v-pop-slider';
+    slider.min = '0.5';
+    slider.max = '2.0';
+    slider.step = '0.05';
+    slider.value = String(rate);
+    const pct = ((rate - 0.5) / 1.5) * 100;
+    slider.style.setProperty('--v-seek-pct', `${pct.toFixed(1)}%`);
+    slider.addEventListener('input', () => {
+      const next = Number(slider.value);
+      this.callbacks.onUpdateSettings({ playbackRate: next });
+    });
+    this.speedPopover.appendChild(slider);
+
+    const pitchRow = document.createElement('label');
+    pitchRow.className = 'v-pop-check';
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = this.settings.preservesPitch;
+    chk.addEventListener('change', () =>
+      this.callbacks.onUpdateSettings({ preservesPitch: chk.checked }),
+    );
+    const span = document.createElement('span');
+    span.textContent = t(loc, 'preservesPitch');
+    pitchRow.append(chk, span);
+    this.speedPopover.appendChild(pitchRow);
+  }
+
+  updateSleepTimer(state: SleepTimerState): void {
+    this.sleepState = state;
+    const isActive = state.mode !== 'OFF';
+    this.sleepBtn.classList.toggle('is-active', isActive);
+    if (state.mode === 'OFF') {
+      this.sleepBadge.textContent = '';
+    } else if (state.mode === 'END_OF_TRACK') {
+      this.sleepBadge.textContent = 'EoT';
+    } else {
+      const remSec = Math.max(0, Math.ceil((state.endTimestamp - Date.now()) / 1000));
+      this.sleepBadge.textContent = formatTime(remSec);
+    }
+    this.renderSleepPopover();
   }
 
   mount(): void {
@@ -391,6 +593,14 @@ export class VeloceShell {
     if (!document.body.contains(this.classicPill)) {
       document.body.appendChild(this.classicPill);
     }
+    if (this.settings.enabled && !this.settings.onboardingCompleted) {
+      this.onboardingModal.open(0);
+    }
+  }
+
+  focusSearch(): void {
+    this.searchInput.focus();
+    this.searchInput.select();
   }
 
   setActiveTab(tab: VeloceCenterTab): void {
@@ -404,14 +614,14 @@ export class VeloceShell {
     this.settings = settings;
     const loc = settings.locale;
 
-    // Toggle full Veloce Web Experience vs Classic YT Music
+    applyVisualSettingsToRoot(this.root, settings);
+
     document.documentElement.classList.toggle('veloce-active', settings.enabled);
     this.root.style.display = settings.enabled ? 'grid' : 'none';
     this.classicPill.style.display = settings.enabled ? 'none' : 'inline-flex';
     this.modeToggleVeloceBtn.classList.toggle('is-active', settings.enabled);
     this.modeToggleClassicBtn.classList.toggle('is-active', !settings.enabled);
 
-    // Sidebar style (Docked vs Floating Capsule) + collapsed state
     this.sidebarEl.dataset.style = settings.sidebarStyle;
     this.sidebarEl.classList.toggle('is-collapsed', settings.sidebarCollapsed);
     this.root.classList.toggle('is-sidebar-collapsed', settings.sidebarCollapsed);
@@ -419,9 +629,15 @@ export class VeloceShell {
     this.collapseBtn.innerHTML = settings.sidebarCollapsed ? ICONS.chevronRight : ICONS.chevronLeft;
     this.collapseBtn.title = t(loc, settings.sidebarCollapsed ? 'expandSidebar' : 'collapseSidebar');
 
-    // Right pane toggle
     this.rightStage.setVisible(settings.enabled && settings.rightPaneOpen);
     this.rightToggleBtn.classList.toggle('is-active', settings.rightPaneOpen);
+
+    // Speed button display
+    const rateLabel = `${Number(settings.playbackRate.toFixed(2))}×`;
+    this.speedBtn.textContent = rateLabel;
+    this.speedBtn.classList.toggle('is-active', Math.abs(settings.playbackRate - 1.0) > 0.01);
+    this.speedBtn.title = t(loc, 'playbackSpeedTitle');
+    this.sleepBtn.title = t(loc, 'sleepTimerTitle');
 
     // Labels
     this.searchInput.placeholder = t(loc, 'searchPlaceholder');
@@ -442,8 +658,7 @@ export class VeloceShell {
       search: 'navSearch',
       library: 'navLibrary',
       globe: 'navGlobe',
-      theme: 'navTheme',
-      quality: 'navQuality',
+      stats: 'navStats',
       settings: 'navSettings',
     };
     for (const [tab, btn] of this.navButtons) {
@@ -458,6 +673,10 @@ export class VeloceShell {
       this.renderLikeControls(this.lastLikeStatus);
     }
 
+    this.renderSpeedPopover();
+    this.renderSleepPopover();
+    this.shareModal.updateLocale(loc);
+    this.onboardingModal.updateSettings(settings);
     this.center.updateSettings(settings);
     this.rightStage.updateSettings(settings);
     this.fullscreen.updateSettings(settings);
@@ -468,9 +687,11 @@ export class VeloceShell {
     this.center.updatePalette(palette);
     this.rightStage.updatePalette(palette);
     this.fullscreen.updatePalette(palette);
+    this.shareModal.updatePalette(palette);
   }
 
   updateTrack(track: TrackState): void {
+    this.lastTrack = track;
     const loc = this.settings.locale;
     this.lastDuration = track.duration;
     this.dockTitle.textContent = track.title || t(loc, 'nothingPlaying');
@@ -505,6 +726,12 @@ export class VeloceShell {
       this.volInput.style.setProperty('--v-vol-pct', `${volPct}%`);
     }
     this.volBtn.innerHTML = track.isMuted || volPct === 0 ? ICONS.volumeMute : ICONS.volume;
+
+    // Live refresh sleep countdown badge
+    if (this.sleepState.mode === 'MINUTES') {
+      const remSec = Math.max(0, Math.ceil((this.sleepState.endTimestamp - Date.now()) / 1000));
+      this.sleepBadge.textContent = formatTime(remSec);
+    }
 
     this.rightStage.updateTrack(track);
     this.fullscreen.updateTrack(track);
@@ -550,11 +777,17 @@ export class VeloceShell {
     this.rightStage.updateQueue(items);
   }
 
+  updateStats(snapshot: ListeningStatsSnapshot): void {
+    this.center.setStats(snapshot);
+  }
+
   setLyricsLoading(): void {
+    this.lastLyrics = { source: 'none', synced: false, lines: [], plainText: '' };
     this.rightStage.setLyricsLoading();
   }
 
   setLyrics(result: LyricsResult): void {
+    this.lastLyrics = result;
     this.rightStage.setLyrics(result);
     this.fullscreen.setLyrics(result);
   }
@@ -574,9 +807,11 @@ export class VeloceShell {
   }
 
   destroy(): void {
+    document.removeEventListener('click', this.docClickHandler);
     this.center.destroy();
     this.rightStage.destroy();
     this.fullscreen.destroy();
+    this.shareModal.destroy();
     this.root.remove();
     this.classicPill.remove();
   }

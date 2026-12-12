@@ -47,13 +47,22 @@ async function initPopup(): Promise<void> {
     autoOpt.value = '__AUTO__';
     autoOpt.textContent = t(loc, 'colorSourceAuto');
     selPreset.appendChild(autoOpt);
+    const customOpt = document.createElement('option');
+    customOpt.value = '__CUSTOM__';
+    customOpt.textContent = t(loc, 'colorSourceCustom');
+    selPreset.appendChild(customOpt);
     for (const p of VELOCE_PRESETS) {
       const opt = document.createElement('option');
       opt.value = p.id;
       opt.textContent = t(loc, `preset_${p.id}`);
       selPreset.appendChild(opt);
     }
-    selPreset.value = settings.colorSource === 'ALBUM_ART_AUTO' ? '__AUTO__' : settings.presetId;
+    selPreset.value =
+      settings.colorSource === 'ALBUM_ART_AUTO'
+        ? '__AUTO__'
+        : settings.colorSource === 'CUSTOM'
+          ? '__CUSTOM__'
+          : settings.presetId;
 
     selSurface.innerHTML = '';
     for (const s of VELOCE_SURFACES) {
@@ -96,6 +105,8 @@ async function initPopup(): Promise<void> {
   selPreset.addEventListener('change', async () => {
     if (selPreset.value === '__AUTO__') {
       settings = await patchSettings({ colorSource: 'ALBUM_ART_AUTO' });
+    } else if (selPreset.value === '__CUSTOM__') {
+      settings = await patchSettings({ colorSource: 'CUSTOM' });
     } else {
       settings = await patchSettings({
         colorSource: 'PRESET',

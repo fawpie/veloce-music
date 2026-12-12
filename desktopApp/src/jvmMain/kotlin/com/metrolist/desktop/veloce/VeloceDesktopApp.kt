@@ -41,6 +41,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -112,6 +115,7 @@ import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.ui.components.LocalCaptionBarInsets
 import com.metrolist.desktop.ui.components.VideoRenderer
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.historyStatisticsSnapshot
@@ -292,7 +296,17 @@ fun VeloceDesktopApp(
                             ),
                 )
 
-                Column(modifier = Modifier.fillMaxSize()) {
+                if (showOnboarding && !UiState.showSignIn) {
+                    VeloceDesktopOnboardingOverlay(
+                        onFinished = {
+                            settings.veloceOnboardingCompleted = true
+                            settings.desktopOnboardingComplete = true
+                            showOnboarding = false
+                        },
+                        onOpenLogin = { UiState.showSignIn = true },
+                    )
+                } else {
+                Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top))) {
                     // Main 3-Pane Row
                     Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         VeloceDesktopSidebar(
@@ -479,17 +493,6 @@ fun VeloceDesktopApp(
                         onClose = { showFullscreenStage = false },
                     )
                 }
-
-                // 7-Step Live-Preview Onboarding Wizard
-                if (showOnboarding && !UiState.showSignIn) {
-                    VeloceDesktopOnboardingOverlay(
-                        onFinished = {
-                            settings.veloceOnboardingCompleted = true
-                            settings.desktopOnboardingComplete = true
-                            showOnboarding = false
-                        },
-                        onOpenLogin = { UiState.showSignIn = true },
-                    )
                 }
             }
         }
@@ -1507,7 +1510,7 @@ private fun VeloceDesktopFullscreenStage(
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         VeloceDesktopVisualSceneBackdrop(scene = scene, artworkUrl = song.displayThumbnailUrl, isPlaying = isPlaying, themeState = themeState, modifier = Modifier.fillMaxSize())
-        Column(modifier = Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top)).padding(horizontal = 28.dp, vertical = 18.dp), verticalArrangement = Arrangement.SpaceBetween) {
             // Top Controls
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

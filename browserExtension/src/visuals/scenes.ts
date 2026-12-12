@@ -26,6 +26,7 @@ export class AmbientSceneRenderer {
   private scene: VeloceVisualScene = 'AURORA_MESH';
   private palette: VelocePalette;
   private isPlaying = false;
+  private batterySaver = false;
   private time = 0;
   private lastFrameMs = 0;
   private stars: Star[] = [];
@@ -82,6 +83,10 @@ export class AmbientSceneRenderer {
     this.isPlaying = isPlaying;
   }
 
+  setBatterySaver(enabled: boolean): void {
+    this.batterySaver = enabled;
+  }
+
   start(): void {
     this.running = true;
     if (!document.hidden) {
@@ -107,8 +112,9 @@ export class AmbientSceneRenderer {
         this.rafId = null;
         return;
       }
-      // Cap at ~30fps to keep CPU and battery ultra-low
-      if (now - this.lastFrameMs >= 32) {
+      // Cap at ~30fps normally, or ~10fps in Battery Saver mode
+      const minInterval = this.batterySaver ? 100 : 32;
+      if (now - this.lastFrameMs >= minInterval) {
         const dt = Math.min(0.1, (now - this.lastFrameMs) / 1000);
         this.lastFrameMs = now;
         const speed = this.isPlaying ? 1.0 : 0.32;

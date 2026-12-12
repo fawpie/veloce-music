@@ -19,6 +19,7 @@ export interface RightStageCallbacks {
   onHoldPause: (paused: boolean) => void;
   onPlayQueueItem: (item: QueueItem) => void;
   onOpenFullscreen: () => void;
+  onOpenLyricShare: (activeIdx: number) => void;
 }
 
 export class RightStagePane {
@@ -29,6 +30,9 @@ export class RightStagePane {
   private deckRenderer: InteractiveDeckRenderer;
   private videoCanvas: HTMLCanvasElement;
   private videoCtx: CanvasRenderingContext2D | null;
+  private videoFallbackWrap: HTMLElement;
+  private videoFallbackImg: HTMLImageElement;
+  private videoFallbackBadge: HTMLElement;
   private artworkImg: HTMLImageElement;
   private artworkWrap: HTMLElement;
   private deckWrap: HTMLElement;
@@ -47,6 +51,7 @@ export class RightStagePane {
   private callbacks: RightStageCallbacks;
   private lyrics: LyricsResult = { source: 'none', synced: false, lines: [], plainText: '' };
   private lastActiveLyricIdx = -1;
+  private lastKaraokeSetting: boolean;
   private videoRafId: number | null = null;
   private currentVideoGetter: () => HTMLVideoElement | null;
   private isVisible = true;
@@ -58,6 +63,7 @@ export class RightStagePane {
     callbacks: RightStageCallbacks,
   ) {
     this.settings = settings;
+    this.lastKaraokeSetting = settings.karaokeHighlight;
     this.callbacks = callbacks;
     this.currentVideoGetter = getVideo;
 
@@ -69,6 +75,7 @@ export class RightStagePane {
     this.element.appendChild(this.bgCanvas);
     this.sceneRenderer = new AmbientSceneRenderer(this.bgCanvas, palette);
     this.sceneRenderer.setScene(settings.visualScene);
+    this.sceneRenderer.setBatterySaver(settings.batterySaver);
 
     const content = document.createElement('div');
     content.className = 'v-right-content';
@@ -139,12 +146,23 @@ export class RightStagePane {
       onHoldPause: (p) => this.callbacks.onHoldPause(p),
     });
 
+    // Video container with smooth high-res artwork fallback when audio-only
     this.videoWrap = document.createElement('div');
     this.videoWrap.className = 'v-stage-video-wrap';
     this.videoCanvas = document.createElement('canvas');
     this.videoCanvas.className = 'v-stage-video-canvas';
     this.videoCtx = this.videoCanvas.getContext('2d');
-    this.videoWrap.appendChild(this.videoCanvas);
+
+    this.videoFallbackWrap = document.createElement('div');
+    this.videoFallbackWrap.className = 'v-video-fallback';
+    this.videoFallbackImg = document.createElement('img');
+    this.videoFallbackImg.className = 'v-stage-artwork';
+    this.videoFallbackImg.alt = '';
+    this.videoFallbackBadge = document.createElement('span');
+    this.videoFallbackBadge.className = 'v-video-fallback-badge';
+    this.videoFallbackWrap.append(this.videoFallbackImg, this.videoFallbackBadge);
+
+    this.videoWrap.append(this.videoCanvas, this.videoFallbackWrap);
 
     const meta = document.createElement('div');
     meta.className = 'v-stage-meta';
@@ -178,6 +196,7 @@ export class RightStagePane {
     this.tabButtons.get('QUEUE')!.textContent = t(loc, 'queueTab');
     this.songBtn.innerHTML = `${ICONS.music}<span>${t(loc, 'songMode')}</span>`;
     this.videoBtn.innerHTML = `${ICONS.video}<span>${t(loc, 'videoMode')}</span>`;
+    this.videoFallbackBadge.textContent = t(loc, 'videoUnavailableBadge');
     const fsBtn = this.element.querySelector<HTMLButtonElement>('.v-fs-trigger');
     if (fsBtn) fsBtn.title = t(loc, 'fullscreenStage');
     this.updateDeckHint();
@@ -216,12 +235,18 @@ export class RightStagePane {
   }
 
   updateSettings(settings: VeloceSettings): void {
+    const karaokeChanged = settings.karaokeHighlight !== this.lastKaraokeSetting;
+    this.lastKaraokeSetting = settings.karaokeHighlight;
     this.settings = settings;
     this.sceneRenderer.setScene(settings.visualScene);
+    this.sceneRenderer.setBatterySaver(settings.batterySaver);
     this.songBtn.classList.toggle('is-active', settings.stageMode === 'SONG');
     this.videoBtn.classList.toggle('is-active', settings.stageMode === 'VIDEO');
     this.applyLabels();
     this.syncVisualModeLoops();
+    if (karaokeChanged && this.lyrics.lines.length > 0) {
+      this.setLyrics(this.lyrics);
+    }
   }
 
   updatePalette(palette: VelocePalette): void {
@@ -237,8 +262,10 @@ export class RightStagePane {
 
     if (track.artworkUrl && this.artworkImg.src !== track.artworkUrl) {
       this.artworkImg.src = track.artworkUrl;
+      this.videoFallbackImg.src = track.artworkUrl;
     }
     this.artworkImg.style.opacity = track.artworkUrl ? '1' : '0.18';
+    this.videoFallbackImg.style.opacity = track.artworkUrl ? '1' : '0.2';
 
     const progress = track.duration > 0 ? track.currentTime / track.duration : 0;
     this.deckRenderer.setState(track.isPlaying, progress, track.artworkUrl);
@@ -287,11 +314,15 @@ export class RightStagePane {
         this.videoRafId = null;
         return;
       }
-      if (!document.hidden && now - lastDraw >= 32) {
+      const interval = this.settings.batterySaver ? 66 : 32;
+      if (!document.hidden && now - lastDraw >= interval) {
         lastDraw = now;
         const vid = this.currentVideoGetter();
         const ctx = this.videoCtx;
-        if (ctx && vid && vid.readyState >= 2 && vid.videoWidth > 0 && vid.videoHeight > 0) {
+        const hasLiveStream = Boolean(vid && vid.readyState >= 2 && vid.videoWidth > 160 && vid.videoHeight > 90);
+        if (hasLiveStream && ctx && vid) {
+          this.videoCanvas.style.display = 'block';
+          this.videoFallbackWrap.style.display = 'none';
           const targetW = 480;
           const targetH = Math.round((targetW * vid.videoHeight) / vid.videoWidth);
           if (this.videoCanvas.width !== targetW || this.videoCanvas.height !== targetH) {
@@ -303,6 +334,9 @@ export class RightStagePane {
           } catch {
             // Ignore transient decode errors
           }
+        } else {
+          this.videoCanvas.style.display = 'none';
+          this.videoFallbackWrap.style.display = 'flex';
         }
       }
       this.videoRafId = requestAnimationFrame(draw);
@@ -332,11 +366,24 @@ export class RightStagePane {
       return;
     }
 
+    const headRow = document.createElement('div');
+    headRow.className = 'v-lyrics-head-row';
+
     const badge = document.createElement('div');
     badge.className = 'v-lyrics-badge';
     badge.textContent =
       result.source === 'lrclib' ? t(loc, 'lyricsSourceLrclib') : t(loc, 'lyricsSourceYtm');
-    this.lyricsBody.appendChild(badge);
+
+    const shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'v-lyrics-share-btn';
+    shareBtn.innerHTML = `${ICONS.share}<span>${t(loc, 'shareLyricCard')}</span>`;
+    shareBtn.addEventListener('click', () =>
+      this.callbacks.onOpenLyricShare(Math.max(0, this.lastActiveLyricIdx)),
+    );
+
+    headRow.append(badge, shareBtn);
+    this.lyricsBody.appendChild(headRow);
 
     const list = document.createElement('div');
     list.className = 'v-lyrics-list';
@@ -384,8 +431,11 @@ export class RightStagePane {
     if (activeIdx !== this.lastActiveLyricIdx) {
       this.lastActiveLyricIdx = activeIdx;
       rows.forEach((row, idx) => {
+        const dist = activeIdx >= 0 ? Math.abs(idx - activeIdx) : 0;
         row.classList.toggle('is-active', idx === activeIdx);
         row.classList.toggle('is-past', idx < activeIdx);
+        row.classList.toggle('is-near', activeIdx >= 0 && dist === 1);
+        row.classList.toggle('is-far', activeIdx >= 0 && dist >= 2);
       });
       if (activeIdx >= 0 && rows[activeIdx] && this.activeTab === 'LYRICS') {
         rows[activeIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -397,7 +447,12 @@ export class RightStagePane {
       words.forEach((wEl) => {
         const s = parseFloat(wEl.dataset.start ?? '0');
         const e = parseFloat(wEl.dataset.end ?? '0');
-        const pct = currentTimeSec <= s ? 0 : currentTimeSec >= e ? 100 : ((currentTimeSec - s) / Math.max(0.05, e - s)) * 100;
+        const pct =
+          currentTimeSec <= s
+            ? 0
+            : currentTimeSec >= e
+              ? 100
+              : ((currentTimeSec - s) / Math.max(0.05, e - s)) * 100;
         wEl.style.setProperty('--v-word-fill', `${pct.toFixed(1)}%`);
         wEl.classList.toggle('is-sung', pct > 2);
       });

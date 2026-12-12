@@ -18,14 +18,33 @@ export type VeloceSurfaceStyle =
   | 'AMOLED'
   | 'VELVET_MATTE'
   | 'BRUSHED_TITANIUM'
+  | 'SOFT_CLAY'
   | 'FROSTED_GLASS'
   | 'ACRYLIC'
   | 'LIQUID_GLASS'
+  | 'REAL_LIQUID_GLASS'
   | 'PRISM_GLASS';
+
+export type VeloceGlassLightMode =
+  | 'BALANCED'
+  | 'LEFT_SHINE'
+  | 'TOP_GLOW'
+  | 'CENTER_SPOT'
+  | 'DUAL_RIM';
+
+export type VeloceCornerStyle = 'SHARP' | 'BALANCED' | 'SOFT';
+
+export type VeloceOutlineStyle = 'ACCENT' | 'GLASS_WHITE' | 'GRADIENT';
+
+export type VeloceSeekBarStyle = 'WITH_THUMB' | 'THUMBLESS';
+
+export type VeloceLyricsFontStyle = 'MODERN' | 'EDITORIAL_SERIF' | 'BOLD_DISPLAY';
+
+export type VeloceLyricsAlign = 'CENTER' | 'START';
 
 export type VeloceVibrancy = 'PASTEL' | 'BALANCED' | 'VIVID';
 
-export type VeloceColorSource = 'PRESET' | 'ALBUM_ART_AUTO';
+export type VeloceColorSource = 'ALBUM_ART_AUTO' | 'PRESET' | 'CUSTOM';
 
 export type VeloceSidebarStyle = 'DOCKED' | 'FLOATING';
 
@@ -48,9 +67,16 @@ export type VeloceCenterTab =
   | 'search'
   | 'library'
   | 'globe'
-  | 'theme'
-  | 'quality'
+  | 'stats'
   | 'settings';
+
+export type VeloceSettingsCategory =
+  | 'appearance'
+  | 'lyrics'
+  | 'playback'
+  | 'quality'
+  | 'shortcuts'
+  | 'language';
 
 export type VeloceStageMode = 'SONG' | 'VIDEO';
 export type VeloceRightTab = 'STAGE' | 'LYRICS' | 'QUEUE';
@@ -68,8 +94,16 @@ export interface VeloceSettings {
   locale: VeloceLocale;
   colorSource: VeloceColorSource;
   presetId: VelocePresetId;
+  customAccentHex: string;
   vibrancy: VeloceVibrancy;
   surfaceStyle: VeloceSurfaceStyle;
+  glassLightMode: VeloceGlassLightMode;
+  glassOpacity: number;
+  cornerStyle: VeloceCornerStyle;
+  outlineEnabled: boolean;
+  outlineStyle: VeloceOutlineStyle;
+  seekBarStyle: VeloceSeekBarStyle;
+  seekBarShimmer: boolean;
   sidebarStyle: VeloceSidebarStyle;
   sidebarCollapsed: boolean;
   rightPaneOpen: boolean;
@@ -78,6 +112,14 @@ export interface VeloceSettings {
   stageMode: VeloceStageMode;
   liveVideoColorExtraction: boolean;
   karaokeHighlight: boolean;
+  lyricsFontStyle: VeloceLyricsFontStyle;
+  lyricsAlign: VeloceLyricsAlign;
+  lyricsFontScale: number;
+  lyricsDepthBlur: boolean;
+  playbackRate: number;
+  preservesPitch: boolean;
+  batterySaver: boolean;
+  onboardingCompleted: boolean;
   qualityGuard: QualityGuardConfig;
 }
 
@@ -173,13 +215,26 @@ export interface QualitySkipEntry {
   reason: string;
 }
 
+export interface SleepTimerState {
+  mode: 'OFF' | 'MINUTES' | 'END_OF_TRACK';
+  endTimestamp: number;
+}
+
 export const DEFAULT_SETTINGS: VeloceSettings = {
   enabled: true,
   locale: 'auto',
   colorSource: 'ALBUM_ART_AUTO',
   presetId: 'GOK_TURKUAZI',
+  customAccentHex: '#2DD4BF',
   vibrancy: 'BALANCED',
   surfaceStyle: 'LIQUID_GLASS',
+  glassLightMode: 'BALANCED',
+  glassOpacity: 0.56,
+  cornerStyle: 'BALANCED',
+  outlineEnabled: true,
+  outlineStyle: 'GLASS_WHITE',
+  seekBarStyle: 'WITH_THUMB',
+  seekBarShimmer: true,
   sidebarStyle: 'FLOATING',
   sidebarCollapsed: false,
   rightPaneOpen: true,
@@ -188,6 +243,14 @@ export const DEFAULT_SETTINGS: VeloceSettings = {
   stageMode: 'SONG',
   liveVideoColorExtraction: true,
   karaokeHighlight: true,
+  lyricsFontStyle: 'MODERN',
+  lyricsAlign: 'START',
+  lyricsFontScale: 1.0,
+  lyricsDepthBlur: true,
+  playbackRate: 1.0,
+  preservesPitch: true,
+  batterySaver: false,
+  onboardingCompleted: false,
   qualityGuard: {
     enabled: false,
     blacklistKeywords: [

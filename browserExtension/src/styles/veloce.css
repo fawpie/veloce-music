@@ -18,12 +18,22 @@ html.veloce-active ytmusic-app {
   z-index: 1 !important;
 }
 
+/* Suppress stray YouTube Music overlays / backdrops / toasts mounted outside ytmusic-app */
+html.veloce-active ytmusic-popup-container,
+html.veloce-active tp-yt-iron-overlay-backdrop,
+html.veloce-active tp-yt-paper-toast,
+html.veloce-active tp-yt-paper-dialog,
+html.veloce-active ytmusic-mealbar-promo-renderer {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 /* Floating 1-click Veloce restore pill when in Classic YT Music mode */
 #veloce-classic-pill {
   position: fixed;
   top: 12px;
   right: 112px;
-  z-index: 2147483001;
+  z-index: 2147483645;
   display: none;
   align-items: center;
   gap: 8px;
@@ -50,7 +60,9 @@ html.veloce-active ytmusic-app {
   height: 22px;
 }
 
-/* Main 3-Pane Shell */
+/* ============================================================================
+ * Main Isolated 3-Pane Shell (immune to YTM html { font-size: 10px })
+ * ============================================================================ */
 #veloce-root {
   --v-bg: #090c10;
   --v-bg-elevated: #121720;
@@ -65,11 +77,16 @@ html.veloce-active ytmusic-app {
   --v-border: rgba(255, 255, 255, 0.1);
   --v-accent-rgb: 45, 212, 191;
   --v-secondary-rgb: 56, 189, 248;
+  --v-glass-alpha: 0.56;
   --v-radius: 16px;
+  --v-radius-sm: 12px;
+  --v-radius-lg: 22px;
+  --v-lyrics-scale: 1;
 
   position: fixed;
   inset: 0;
-  z-index: 2147483000;
+  isolation: isolate;
+  z-index: 2147483640;
   display: grid;
   grid-template-rows: 62px minmax(0, 1fr) 88px;
   background: radial-gradient(
@@ -85,7 +102,7 @@ html.veloce-active ytmusic-app {
     var(--v-bg);
   color: var(--v-text);
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-size: 14px;
+  font-size: 14px !important;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   user-select: none;
@@ -98,13 +115,49 @@ html.veloce-active ytmusic-app {
   box-sizing: border-box;
 }
 
+/* Custom sleek dark scrollbars across Veloce */
+#veloce-root * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) rgba(255, 255, 255, 0.02);
+}
+
+#veloce-root *::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+#veloce-root *::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.025);
+  border-radius: 999px;
+}
+
+#veloce-root *::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  transition: background 0.16s ease;
+}
+
+#veloce-root *::-webkit-scrollbar-thumb:hover {
+  background: var(--v-accent);
+}
+
+#veloce-root *::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+#veloce-root *::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 /* ============================================================================
- * 8 Veloce Surface Material Styles
+ * 10 Veloce Surface Material Styles + Glass Specular Light + Outlines
  * ============================================================================ */
 #veloce-root .v-surface {
   background: var(--v-bg-elevated);
   border: 1px solid var(--v-border);
-  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  transition: background 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
 }
 
 #veloce-root .v-surface-subtle {
@@ -121,8 +174,8 @@ html.veloce-active ytmusic-app {
   background: #000000;
 }
 #veloce-root[data-surface='AMOLED'] .v-surface {
-  background: #07080a;
-  border-color: rgba(var(--v-accent-rgb), 0.24);
+  background: #060709;
+  border-color: rgba(var(--v-accent-rgb), 0.22);
 }
 
 #veloce-root[data-surface='VELVET_MATTE'] .v-surface {
@@ -144,14 +197,23 @@ html.veloce-active ytmusic-app {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
+#veloce-root[data-surface='SOFT_CLAY'] .v-surface {
+  background: linear-gradient(145deg, #1b212d 0%, #131720 100%);
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow:
+    inset 2px 2px 6px rgba(255, 255, 255, 0.07),
+    inset -4px -4px 10px rgba(0, 0, 0, 0.45),
+    0 10px 26px rgba(0, 0, 0, 0.42);
+}
+
 #veloce-root[data-surface='FROSTED_GLASS'] .v-surface {
-  background: rgba(18, 23, 32, 0.62);
+  background: rgba(18, 23, 32, var(--v-glass-alpha));
   backdrop-filter: blur(20px) saturate(140%);
   border-color: rgba(255, 255, 255, 0.13);
 }
 
 #veloce-root[data-surface='ACRYLIC'] .v-surface {
-  background: rgba(20, 25, 36, 0.72);
+  background: rgba(20, 25, 36, calc(var(--v-glass-alpha) + 0.1));
   backdrop-filter: blur(28px) saturate(170%);
   border-color: rgba(255, 255, 255, 0.15);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 32px rgba(0, 0, 0, 0.34);
@@ -161,7 +223,7 @@ html.veloce-active ytmusic-app {
   background: linear-gradient(
     145deg,
     rgba(255, 255, 255, 0.095) 0%,
-    rgba(16, 22, 34, 0.62) 48%,
+    rgba(16, 22, 34, var(--v-glass-alpha)) 48%,
     rgba(var(--v-accent-rgb), 0.11) 100%
   );
   backdrop-filter: blur(26px) saturate(185%);
@@ -172,18 +234,99 @@ html.veloce-active ytmusic-app {
     0 12px 34px rgba(0, 0, 0, 0.35);
 }
 
+#veloce-root[data-surface='REAL_LIQUID_GLASS'] .v-surface {
+  background: radial-gradient(
+      140% 100% at 15% 0%,
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(var(--v-accent-rgb), 0.1) 34%,
+      rgba(12, 16, 26, var(--v-glass-alpha)) 74%
+    ),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(var(--v-secondary-rgb), 0.12));
+  backdrop-filter: blur(34px) saturate(215%) contrast(1.06);
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -1.5px 2px rgba(var(--v-accent-rgb), 0.22),
+    0 16px 40px rgba(0, 0, 0, 0.44);
+}
+
 #veloce-root[data-surface='PRISM_GLASS'] .v-surface {
   background: linear-gradient(
     130deg,
-    rgba(var(--v-accent-rgb), 0.16) 0%,
-    rgba(14, 18, 28, 0.68) 46%,
-    rgba(var(--v-secondary-rgb), 0.18) 100%
+    rgba(var(--v-accent-rgb), 0.17) 0%,
+    rgba(14, 18, 28, var(--v-glass-alpha)) 46%,
+    rgba(var(--v-secondary-rgb), 0.19) 100%
   );
-  backdrop-filter: blur(28px) saturate(210%);
+  backdrop-filter: blur(28px) saturate(215%);
   border-color: rgba(var(--v-accent-rgb), 0.32);
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.26),
     0 0 24px rgba(var(--v-accent-rgb), 0.12);
+}
+
+/* Specular Glass Light Direction (active on LIQUID_GLASS, REAL_LIQUID_GLASS, PRISM_GLASS) */
+#veloce-root[data-surface='LIQUID_GLASS'][data-glass-light='LEFT_SHINE'] .v-surface,
+#veloce-root[data-surface='REAL_LIQUID_GLASS'][data-glass-light='LEFT_SHINE'] .v-surface,
+#veloce-root[data-surface='PRISM_GLASS'][data-glass-light='LEFT_SHINE'] .v-surface {
+  box-shadow:
+    inset 2px 0 1px rgba(255, 255, 255, 0.34),
+    inset 18px 0 28px -18px rgba(var(--v-accent-rgb), 0.28),
+    0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+#veloce-root[data-surface='LIQUID_GLASS'][data-glass-light='TOP_GLOW'] .v-surface,
+#veloce-root[data-surface='REAL_LIQUID_GLASS'][data-glass-light='TOP_GLOW'] .v-surface,
+#veloce-root[data-surface='PRISM_GLASS'][data-glass-light='TOP_GLOW'] .v-surface {
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.38),
+    inset 0 22px 26px -18px rgba(var(--v-accent-rgb), 0.3),
+    0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+#veloce-root[data-surface='LIQUID_GLASS'][data-glass-light='CENTER_SPOT'] .v-surface,
+#veloce-root[data-surface='REAL_LIQUID_GLASS'][data-glass-light='CENTER_SPOT'] .v-surface,
+#veloce-root[data-surface='PRISM_GLASS'][data-glass-light='CENTER_SPOT'] .v-surface {
+  background-image: radial-gradient(
+    75% 75% at 50% 45%,
+    rgba(var(--v-accent-rgb), 0.18),
+    rgba(14, 19, 30, var(--v-glass-alpha)) 75%
+  );
+}
+
+#veloce-root[data-surface='LIQUID_GLASS'][data-glass-light='DUAL_RIM'] .v-surface,
+#veloce-root[data-surface='REAL_LIQUID_GLASS'][data-glass-light='DUAL_RIM'] .v-surface,
+#veloce-root[data-surface='PRISM_GLASS'][data-glass-light='DUAL_RIM'] .v-surface {
+  box-shadow:
+    inset 0 1.5px 0 rgba(var(--v-accent-rgb), 0.45),
+    inset 0 -1.5px 0 rgba(var(--v-secondary-rgb), 0.42),
+    0 12px 32px rgba(0, 0, 0, 0.38);
+}
+
+/* Outline Overrides */
+#veloce-root[data-outline='OFF'] .v-surface,
+#veloce-root[data-outline='OFF'] .v-surface-subtle {
+  border-color: transparent !important;
+}
+
+#veloce-root[data-outline='ACCENT'] .v-surface {
+  border-color: rgba(var(--v-accent-rgb), 0.38) !important;
+}
+
+#veloce-root[data-outline='GLASS_WHITE'] .v-surface {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+#veloce-root[data-outline='GRADIENT'] .v-surface {
+  border-color: rgba(var(--v-accent-rgb), 0.32) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(var(--v-accent-rgb), 0.4),
+    inset 0 -1px 0 rgba(var(--v-secondary-rgb), 0.35),
+    0 10px 28px rgba(0, 0, 0, 0.34);
+}
+
+/* Battery Saver softens expensive blur filters */
+#veloce-root[data-battery-saver='1'] .v-surface {
+  backdrop-filter: blur(8px) !important;
 }
 
 /* ============================================================================
@@ -221,6 +364,7 @@ html.veloce-active ytmusic-app {
 
 .v-search-bar {
   flex: 1;
+  min-width: 140px;
   max-width: 520px;
   display: flex;
   align-items: center;
@@ -246,6 +390,7 @@ html.veloce-active ytmusic-app {
 
 .v-search-input {
   flex: 1;
+  min-width: 0;
   background: transparent;
   border: none;
   outline: none;
@@ -281,6 +426,7 @@ html.veloce-active ytmusic-app {
   padding: 7px 13px;
   border-radius: 999px;
   cursor: pointer;
+  white-space: nowrap;
   transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -301,7 +447,7 @@ html.veloce-active ytmusic-app {
 }
 
 .v-sidebar {
-  width: 232px;
+  width: 228px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -309,6 +455,7 @@ html.veloce-active ytmusic-app {
   padding: 14px 10px;
   transition: width 0.22s ease, margin 0.22s ease, border-radius 0.22s ease;
   z-index: 10;
+  min-height: 0;
 }
 
 .v-sidebar[data-style='DOCKED'] {
@@ -320,7 +467,7 @@ html.veloce-active ytmusic-app {
 
 .v-sidebar[data-style='FLOATING'] {
   margin: 12px 0 12px 12px;
-  border-radius: 26px;
+  border-radius: var(--v-radius-lg);
 }
 
 .v-sidebar.is-collapsed {
@@ -341,6 +488,7 @@ html.veloce-active ytmusic-app {
   flex-direction: column;
   gap: 5px;
   overflow-y: auto;
+  min-height: 0;
 }
 
 .v-nav-sep {
@@ -362,6 +510,8 @@ html.veloce-active ytmusic-app {
   font: 500 13.5px/1.2 inherit;
   cursor: pointer;
   text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
   transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
@@ -370,7 +520,6 @@ html.veloce-active ytmusic-app {
   color: var(--v-text);
 }
 
-/* Glowing pill bubble active indicator */
 .v-nav-item.is-active {
   background: linear-gradient(
     90deg,
@@ -399,6 +548,7 @@ html.veloce-active ytmusic-app {
   display: grid;
   place-items: center;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .v-sidebar.is-collapsed .v-sidebar-collapse {
@@ -411,15 +561,15 @@ html.veloce-active ytmusic-app {
 }
 
 /* ============================================================================
- * Center Workspace (Feed, Globe, Theme Studio, Quality Guard, Settings)
+ * Center Workspace (Feed, Globe, Stats, Settings Studio)
  * ============================================================================ */
 .v-center-pane {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 20px 26px 28px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 
 .v-feed-wrap {
@@ -458,7 +608,6 @@ html.veloce-active ytmusic-app {
   gap: 14px;
   overflow-x: auto;
   padding-bottom: 8px;
-  scrollbar-width: thin;
 }
 
 .v-card-grid {
@@ -472,7 +621,7 @@ html.veloce-active ytmusic-app {
   flex-direction: column;
   text-align: left;
   padding: 11px;
-  border-radius: 16px;
+  border-radius: var(--v-radius);
   cursor: pointer;
   color: inherit;
   transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
@@ -492,7 +641,7 @@ html.veloce-active ytmusic-app {
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
-  border-radius: 12px;
+  border-radius: var(--v-radius-sm);
   overflow: hidden;
   background: rgba(255, 255, 255, 0.06);
   margin-bottom: 10px;
@@ -555,7 +704,7 @@ html.veloce-active ytmusic-app {
 
 .v-track-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 8px;
 }
 
@@ -564,7 +713,7 @@ html.veloce-active ytmusic-app {
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
-  border-radius: 12px;
+  border-radius: var(--v-radius-sm);
   cursor: pointer;
   color: inherit;
   text-align: left;
@@ -630,14 +779,14 @@ html.veloce-active ytmusic-app {
 }
 
 /* ============================================================================
- * Settings / Theme Studio / Quality Guard / 3D Globe Pages
+ * Settings Studio, Live Preview, Stats & 3D Globe
  * ============================================================================ */
 .v-panel-page {
-  max-width: 960px;
+  max-width: 980px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 .v-page-header {
@@ -650,7 +799,7 @@ html.veloce-active ytmusic-app {
 
 .v-page-title {
   margin: 0;
-  font-size: 26px;
+  font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.025em;
   color: #ffffff;
@@ -659,11 +808,198 @@ html.veloce-active ytmusic-app {
 .v-page-sub {
   margin: 4px 0 0;
   color: var(--v-text-muted);
+  font-size: 13px;
+}
+
+/* Collapsible Settings Live Preview Card */
+.v-live-preview-shell {
+  border-radius: var(--v-radius-lg);
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v-live-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.v-live-preview-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--v-accent);
+}
+
+.v-live-preview-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.v-lp-player {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--v-radius);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.v-lp-lyrics {
+  padding: 12px 14px;
+  border-radius: var(--v-radius);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v-prev-badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--v-accent);
+}
+
+.v-prev-card-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.v-prev-art {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--v-radius-sm);
+  background: linear-gradient(135deg, var(--v-accent), var(--v-secondary));
+  color: #06090d;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 8px 20px var(--v-accent-glow);
+}
+
+.v-prev-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.v-prev-title {
+  font-weight: 700;
   font-size: 13.5px;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v-prev-artist {
+  font-size: 11.5px;
+  color: var(--v-text-muted);
+}
+
+.v-prev-like {
+  color: var(--v-accent);
+  display: flex;
+}
+
+.v-prev-seek {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.v-prev-seek-fill {
+  width: 64%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--v-accent), var(--v-secondary));
+}
+
+.v-prev-lyric-past,
+.v-prev-lyric-next {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.44);
+}
+
+.v-prev-lyric-active {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.v-prev-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v-prev-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--v-accent-soft);
+  color: #ffffff;
+}
+
+/* 6-Category Settings Strip */
+.v-cat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.v-cat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--v-text-muted);
+  font: 600 12.5px/1 inherit;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.v-cat-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.v-cat-btn.is-active {
+  background: var(--v-accent);
+  border-color: var(--v-accent);
+  color: #06090d;
+  box-shadow: 0 0 18px var(--v-accent-glow);
+}
+
+.v-cat-icon {
+  display: flex;
+}
+
+.v-settings-cat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .v-settings-card {
-  border-radius: 20px;
+  border-radius: var(--v-radius-lg);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
@@ -684,6 +1020,9 @@ html.veloce-active ytmusic-app {
 }
 
 .v-choice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -712,12 +1051,17 @@ html.veloce-active ytmusic-app {
   gap: 10px;
 }
 
+.v-preset-grid.v-compact-presets {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
 .v-preset-tile {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: var(--v-radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.04);
   color: #ffffff;
@@ -743,6 +1087,41 @@ html.veloce-active ytmusic-app {
   border-radius: 999px;
   flex-shrink: 0;
   border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.v-color-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.v-color-input {
+  width: 48px;
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.v-range-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v-range-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.v-range-val {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--v-accent);
+  font-variant-numeric: tabular-nums;
 }
 
 .v-toggle-row {
@@ -812,7 +1191,7 @@ html.veloce-active ytmusic-app {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--v-text-muted);
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .v-field-hint {
@@ -824,7 +1203,7 @@ html.veloce-active ytmusic-app {
 .v-input {
   width: 100%;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--v-radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(0, 0, 0, 0.28);
   color: #ffffff;
@@ -848,15 +1227,17 @@ html.veloce-active ytmusic-app {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
+  align-self: flex-start;
+  padding: 6px 14px;
   border-radius: 999px;
   background: var(--v-accent-soft);
   border: 1px solid rgba(var(--v-accent-rgb), 0.35);
   color: #ffffff;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
-.v-skip-log {
+.v-skip-log,
+.v-recent-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -868,7 +1249,7 @@ html.veloce-active ytmusic-app {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--v-radius-sm);
   background: rgba(255, 255, 255, 0.04);
 }
 
@@ -891,13 +1272,42 @@ html.veloce-active ytmusic-app {
   color: #fda4af;
 }
 
+.v-shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.v-shortcut-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--v-radius-sm);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 13px;
+}
+
+.v-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--v-accent);
+  font: 700 11.5px/1 ui-monospace, 'SFMono-Regular', Consolas, monospace;
+}
+
 .v-settings-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 4px;
 }
 
 .v-cws-badge {
@@ -913,7 +1323,128 @@ html.veloce-active ytmusic-app {
   font-weight: 600;
 }
 
-/* 3D Genre Globe */
+/* Listening Stats Page */
+.v-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.v-kpi-card {
+  border-radius: var(--v-radius);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.v-kpi-value {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--v-accent);
+  letter-spacing: -0.02em;
+}
+
+.v-kpi-label {
+  font-size: 12px;
+  color: var(--v-text-muted);
+  font-weight: 600;
+}
+
+.v-stats-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.v-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.v-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--v-radius-sm);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.v-rank-num {
+  width: 22px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 12.5px;
+  color: var(--v-accent);
+  flex-shrink: 0;
+}
+
+.v-rank-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.v-rank-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.v-rank-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v-rank-sub {
+  font-size: 11.5px;
+  color: var(--v-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v-rank-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.v-rank-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--v-accent), var(--v-secondary));
+}
+
+.v-rank-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 11.5px;
+  color: var(--v-text-muted);
+  flex-shrink: 0;
+}
+
+.v-rank-metric strong {
+  color: #ffffff;
+  font-size: 12.5px;
+}
+
+/* Enhanced 3D Genre Globe */
 .v-globe-page {
   height: 100%;
 }
@@ -921,19 +1452,75 @@ html.veloce-active ytmusic-app {
 .v-globe-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.v-globe-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.v-globe-search {
+  max-width: 260px;
+  padding: 8px 14px;
+  border-radius: 999px;
 }
 
 .v-globe-status {
   font-size: 13px;
   color: var(--v-accent);
   font-weight: 600;
+  margin-left: auto;
+}
+
+.v-globe-blend-bar {
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--v-radius);
+}
+
+.v-blend-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--v-text-muted);
+}
+
+.v-blend-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+}
+
+.v-blend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font: 600 12px/1 inherit;
+  cursor: pointer;
+}
+
+.v-blend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
 }
 
 .v-globe-stage {
   flex: 1;
-  min-height: 460px;
-  border-radius: 24px;
+  min-height: 440px;
+  border-radius: var(--v-radius-lg);
   overflow: hidden;
   position: relative;
 }
@@ -948,8 +1535,9 @@ html.veloce-active ytmusic-app {
  * Right Vertical Stage Pane
  * ============================================================================ */
 .v-right-pane {
-  width: 356px;
+  width: clamp(300px, 26vw, 390px);
   flex-shrink: 0;
+  min-height: 0;
   position: relative;
   overflow: hidden;
   border-top: none !important;
@@ -978,6 +1566,7 @@ html.veloce-active ytmusic-app {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
   padding: 14px;
   gap: 12px;
 }
@@ -1065,7 +1654,7 @@ html.veloce-active ytmusic-app {
   width: 100%;
   max-width: 272px;
   aspect-ratio: 1 / 1;
-  border-radius: 22px;
+  border-radius: var(--v-radius-lg);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -1104,13 +1693,45 @@ html.veloce-active ytmusic-app {
   width: 100%;
   align-items: center;
   justify-content: center;
+  position: relative;
 }
 
 .v-stage-video-canvas {
   width: 100%;
-  border-radius: 16px;
+  border-radius: var(--v-radius);
   background: #000000;
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+/* Smooth audio-only artwork fallback when in Video mode */
+.v-video-fallback {
+  position: relative;
+  width: 100%;
+  max-width: 272px;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--v-radius-lg);
+  overflow: hidden;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 36px rgba(var(--v-accent-rgb), 0.22);
+}
+
+.v-video-fallback-badge {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(8, 12, 20, 0.78);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .v-stage-meta {
@@ -1136,22 +1757,47 @@ html.veloce-active ytmusic-app {
   margin-top: 4px;
 }
 
-/* Lyrics & Word-by-Word Karaoke (White-on-dark guaranteed even on monochrome covers) */
+/* Lyrics, Typography, Depth Blur & Word-by-Word Karaoke */
 .v-lyrics-body {
   overflow-y: auto;
   padding: 6px 4px 20px;
   gap: 10px;
-  scrollbar-width: thin;
+}
+
+.v-lyrics-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
 }
 
 .v-lyrics-badge {
-  align-self: center;
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
   color: rgba(255, 255, 255, 0.84);
+}
+
+.v-lyrics-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--v-accent-rgb), 0.35);
+  background: rgba(var(--v-accent-rgb), 0.14);
+  color: #ffffff;
+  font: 600 11.5px/1 inherit;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.v-lyrics-share-btn:hover {
+  background: var(--v-accent);
+  color: #06090d;
 }
 
 .v-lyrics-list {
@@ -1162,12 +1808,12 @@ html.veloce-active ytmusic-app {
 }
 
 .v-lyric-line {
-  font-size: 16px;
+  font-size: calc(16px * var(--v-lyrics-scale));
   font-weight: 700;
   line-height: 1.4;
   color: rgba(255, 255, 255, 0.42);
   cursor: pointer;
-  transition: transform 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+  transition: transform 0.2s ease, color 0.2s ease, opacity 0.2s ease, filter 0.22s ease;
   transform-origin: left center;
 }
 
@@ -1178,6 +1824,40 @@ html.veloce-active ytmusic-app {
 .v-lyric-line.is-active {
   color: #ffffff;
   transform: scale(1.04);
+  filter: none !important;
+}
+
+/* Lyrics Font Style Options */
+#veloce-root[data-lyrics-font='EDITORIAL_SERIF'] .v-lyric-line,
+#veloce-root[data-lyrics-font='EDITORIAL_SERIF'] .v-fs-lyric-line {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+
+#veloce-root[data-lyrics-font='BOLD_DISPLAY'] .v-lyric-line,
+#veloce-root[data-lyrics-font='BOLD_DISPLAY'] .v-fs-lyric-line {
+  font-weight: 900;
+  letter-spacing: -0.035em;
+}
+
+/* Lyrics Alignment */
+#veloce-root[data-lyrics-align='CENTER'] .v-lyric-line,
+#veloce-root[data-lyrics-align='CENTER'] .v-fs-lyric-line {
+  text-align: center;
+  transform-origin: center center;
+}
+
+/* Lyrics Depth Blur */
+#veloce-root[data-lyrics-blur='1'] .v-lyric-line.is-near,
+#veloce-root[data-lyrics-blur='1'] .v-fs-lyric-line.is-near {
+  filter: blur(0.6px);
+}
+
+#veloce-root[data-lyrics-blur='1'] .v-lyric-line.is-far,
+#veloce-root[data-lyrics-blur='1'] .v-fs-lyric-line.is-far {
+  filter: blur(1.8px);
+  opacity: 0.52;
 }
 
 .v-lyric-word {
@@ -1204,7 +1884,6 @@ html.veloce-active ytmusic-app {
 /* Queue */
 .v-queue-body {
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 
 .v-queue-list {
@@ -1218,7 +1897,7 @@ html.veloce-active ytmusic-app {
   align-items: center;
   gap: 10px;
   padding: 7px 9px;
-  border-radius: 12px;
+  border-radius: var(--v-radius-sm);
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.04);
   color: #ffffff;
@@ -1273,31 +1952,36 @@ html.veloce-active ytmusic-app {
 }
 
 /* ============================================================================
- * Bottom Player Dock
+ * Bottom Player Dock (Zero-Overlap 3-Column Grid)
  * ============================================================================ */
 .v-player-dock {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(300px, 1.45fr) minmax(200px, 1fr);
+  grid-template-columns: minmax(210px, 1fr) minmax(300px, 1.45fr) minmax(220px, 1fr);
   align-items: center;
-  gap: 16px;
-  padding: 0 20px;
+  gap: 14px;
+  padding: 0 18px;
   border-bottom: none !important;
   border-left: none !important;
   border-right: none !important;
   z-index: 25;
 }
 
-.v-dock-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.v-dock-left,
+.v-dock-center,
+.v-dock-right {
   min-width: 0;
 }
 
+.v-dock-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
 .v-dock-art {
-  width: 54px;
-  height: 54px;
-  border-radius: 12px;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--v-radius-sm);
   object-fit: cover;
   background: rgba(255, 255, 255, 0.08);
   cursor: pointer;
@@ -1316,7 +2000,7 @@ html.veloce-active ytmusic-app {
 }
 
 .v-dock-title {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   color: #ffffff;
   white-space: nowrap;
@@ -1335,7 +2019,8 @@ html.veloce-active ytmusic-app {
 .v-dock-like-wrap {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 .v-like-btn.is-liked {
@@ -1356,7 +2041,7 @@ html.veloce-active ytmusic-app {
 .v-dock-transport {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .v-play-fab {
@@ -1399,7 +2084,19 @@ html.veloce-active ytmusic-app {
   text-align: center;
 }
 
-/* Veloce Elastic Seekbar */
+/* Veloce Elastic Seekbar + Thumbless + Shimmer */
+@keyframes veloceSeekShimmer {
+  0% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.18) drop-shadow(0 0 6px var(--v-accent-glow));
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
 .v-seek-slider,
 .v-vol-slider {
   --v-seek-pct: 0%;
@@ -1424,6 +2121,10 @@ html.veloce-active ytmusic-app {
   );
 }
 
+#veloce-root[data-shimmer='1']:not([data-battery-saver='1']) .v-elastic-seek {
+  animation: veloceSeekShimmer 3.4s ease-in-out infinite;
+}
+
 .v-seek-slider:hover,
 .v-seek-slider.is-dragging {
   height: 8px;
@@ -1436,8 +2137,8 @@ html.veloce-active ytmusic-app {
   border-radius: 999px;
   background: #ffffff;
   box-shadow: 0 0 12px var(--v-accent-glow);
-  transform: scale(0.7);
-  transition: transform 0.16s ease;
+  transform: scale(0.75);
+  transition: transform 0.16s ease, opacity 0.16s ease;
 }
 
 .v-seek-slider:hover::-webkit-slider-thumb,
@@ -1445,8 +2146,17 @@ html.veloce-active ytmusic-app {
   transform: scale(1.1);
 }
 
+#veloce-root[data-seekbar='THUMBLESS'] .v-seek-slider::-webkit-slider-thumb {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  box-shadow: none;
+}
+
 .v-vol-slider {
-  width: 88px;
+  width: 72px;
+  flex-shrink: 1;
+  min-width: 48px;
   background: linear-gradient(
     90deg,
     #ffffff 0%,
@@ -1468,7 +2178,94 @@ html.veloce-active ytmusic-app {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 6px;
+}
+
+/* Dock Popovers (Sleep Timer + Speed/Pitch) */
+.v-popover-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.v-dock-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--v-text-muted);
+  font: 700 11.5px/1 inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.v-dock-pill-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.v-dock-pill-btn.is-active {
+  background: var(--v-accent-soft);
+  border-color: rgba(var(--v-accent-rgb), 0.55);
+  color: var(--v-accent);
+}
+
+.v-sleep-countdown:empty {
+  display: none;
+}
+
+.v-dock-popover {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  right: 0;
+  width: 230px;
+  padding: 14px;
+  border-radius: var(--v-radius);
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 60;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.65);
+}
+
+.v-dock-popover.is-open {
+  display: flex;
+}
+
+.v-pop-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.v-pop-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v-pop-grid .v-choice-chip {
+  padding: 6px 10px;
+  font-size: 11.5px;
+}
+
+.v-pop-slider {
+  margin: 4px 0;
+}
+
+.v-pop-check {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  font-size: 12px;
+  color: var(--v-text-muted);
+  cursor: pointer;
 }
 
 /* Shared Buttons */
@@ -1482,6 +2279,7 @@ html.veloce-active ytmusic-app {
   display: grid;
   place-items: center;
   cursor: pointer;
+  flex-shrink: 0;
   transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
 }
 
@@ -1514,7 +2312,13 @@ html.veloce-active ytmusic-app {
   border-radius: 999px;
   font: 600 13px/1 inherit;
   cursor: pointer;
+  white-space: nowrap;
   transition: transform 0.16s ease, filter 0.16s ease, background 0.16s ease;
+}
+
+.v-sm-pill {
+  padding: 7px 13px;
+  font-size: 12px;
 }
 
 .v-primary-btn {
@@ -1524,9 +2328,14 @@ html.veloce-active ytmusic-app {
   box-shadow: 0 6px 20px var(--v-accent-glow);
 }
 
-.v-primary-btn:hover {
+.v-primary-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   filter: brightness(1.08);
+}
+
+.v-primary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .v-pill-btn {
@@ -1540,7 +2349,7 @@ html.veloce-active ytmusic-app {
 }
 
 .v-empty-card {
-  border-radius: 20px;
+  border-radius: var(--v-radius-lg);
   padding: 36px 24px;
   display: flex;
   flex-direction: column;
@@ -1569,7 +2378,7 @@ html.veloce-active ytmusic-app {
 .v-fullscreen-overlay {
   position: fixed;
   inset: 0;
-  z-index: 2147483050;
+  z-index: 80;
   display: none;
   overflow: hidden;
   background: #06080c;
@@ -1602,6 +2411,13 @@ html.veloce-active ytmusic-app {
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 16px;
+}
+
+.v-fs-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .v-fs-scene-strip {
@@ -1671,6 +2487,7 @@ html.veloce-active ytmusic-app {
 .v-fs-video-wrap {
   width: 100%;
   justify-content: center;
+  align-items: center;
 }
 
 .v-fs-video-canvas {
@@ -1724,13 +2541,13 @@ html.veloce-active ytmusic-app {
 }
 
 .v-fs-lyric-line {
-  font-size: clamp(24px, 3vw, 38px);
+  font-size: calc(clamp(22px, 2.8vw, 36px) * var(--v-lyrics-scale));
   font-weight: 800;
   line-height: 1.28;
   letter-spacing: -0.02em;
   color: rgba(255, 255, 255, 0.32);
   cursor: pointer;
-  transition: transform 0.22s ease, color 0.22s ease;
+  transition: transform 0.22s ease, color 0.22s ease, filter 0.22s ease, opacity 0.22s ease;
   transform-origin: left center;
 }
 
@@ -1741,7 +2558,246 @@ html.veloce-active ytmusic-app {
 .v-fs-lyric-line.is-active {
   color: #ffffff;
   transform: scale(1.04);
+  filter: none !important;
   text-shadow: 0 4px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* ============================================================================
+ * Modals (Lyric Share Card Studio & 7-Step Onboarding Wizard)
+ * ============================================================================ */
+.v-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(4, 7, 13, 0.76);
+  backdrop-filter: blur(12px);
+}
+
+.v-modal-backdrop.is-open {
+  display: flex;
+}
+
+.v-modal-dialog {
+  width: min(880px, 100%);
+  max-height: min(90vh, 760px);
+  border-radius: 26px;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+}
+
+.v-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.v-modal-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+/* Lyric Share Modal */
+.v-share-body {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(260px, 340px);
+  gap: 20px;
+  min-height: 0;
+  flex: 1;
+}
+
+.v-share-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.v-share-lines {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+
+.v-share-line-btn {
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.8);
+  font: 600 13px/1.35 inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.v-share-line-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.v-share-line-btn.is-selected {
+  background: var(--v-accent-soft);
+  border-color: var(--v-accent);
+  color: #ffffff;
+}
+
+.v-share-right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.v-share-canvas {
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 4 / 5;
+  border-radius: 18px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+}
+
+.v-share-actions {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+/* 7-Step Onboarding Wizard */
+.v-onb-dialog {
+  width: min(920px, 100%);
+}
+
+.v-onb-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.v-onb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 16px;
+  color: #ffffff;
+}
+
+.v-onb-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.v-onb-dot {
+  width: 24px;
+  height: 6px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition: background 0.18s ease, width 0.18s ease;
+}
+
+.v-onb-dot.is-done {
+  background: rgba(var(--v-accent-rgb), 0.55);
+}
+
+.v-onb-dot.is-active {
+  width: 38px;
+  background: var(--v-accent);
+}
+
+.v-onb-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(250px, 0.9fr);
+  gap: 20px;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.v-onb-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.v-onb-step-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--v-accent);
+}
+
+.v-onb-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.v-onb-desc {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--v-text-muted);
+}
+
+.v-onb-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v-onb-right {
+  display: flex;
+  align-items: center;
+}
+
+.v-onb-preview {
+  width: 100%;
+  border-radius: var(--v-radius-lg);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.v-prev-lyric-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border-radius: var(--v-radius-sm);
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.v-onb-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 /* Toast Notification */
@@ -1752,14 +2808,14 @@ html.veloce-active ytmusic-app {
   transform: translateX(-50%) translateY(16px);
   padding: 10px 18px;
   border-radius: 999px;
-  background: rgba(12, 16, 24, 0.92);
+  background: rgba(12, 16, 24, 0.94);
   border: 1px solid rgba(var(--v-accent-rgb), 0.48);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
   opacity: 0;
   pointer-events: none;
-  z-index: 2147483060;
+  z-index: 150;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
@@ -1769,17 +2825,24 @@ html.veloce-active ytmusic-app {
   transform: translateX(-50%) translateY(0);
 }
 
-/* Responsive adjustments */
-@media (max-width: 1120px) {
-  .v-right-pane {
-    width: 300px;
-  }
+/* ============================================================================
+ * Responsive Breakpoints (1200px - 1920px crisp, plus compact viewports)
+ * ============================================================================ */
+@media (max-width: 1240px) {
   .v-sidebar:not(.is-collapsed) {
     width: 196px;
   }
+  .v-vol-slider {
+    width: 58px;
+  }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
+  .v-live-preview-grid,
+  .v-onb-grid,
+  .v-share-body {
+    grid-template-columns: 1fr;
+  }
   .v-right-pane {
     position: absolute;
     right: 0;

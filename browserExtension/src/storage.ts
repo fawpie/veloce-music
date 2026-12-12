@@ -2,6 +2,10 @@ import { DEFAULT_SETTINGS, type VeloceSettings } from './types';
 
 const STORAGE_KEY = 'veloce_settings_v1';
 
+function clamp(v: number, min: number, max: number, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
+}
+
 function mergeSettings(raw: Partial<VeloceSettings> | undefined): VeloceSettings {
   if (!raw || typeof raw !== 'object') {
     return structuredClone(DEFAULT_SETTINGS);
@@ -9,6 +13,13 @@ function mergeSettings(raw: Partial<VeloceSettings> | undefined): VeloceSettings
   return {
     ...DEFAULT_SETTINGS,
     ...raw,
+    glassOpacity: clamp(raw.glassOpacity ?? DEFAULT_SETTINGS.glassOpacity, 0.2, 0.85, DEFAULT_SETTINGS.glassOpacity),
+    lyricsFontScale: clamp(raw.lyricsFontScale ?? DEFAULT_SETTINGS.lyricsFontScale, 0.8, 1.4, DEFAULT_SETTINGS.lyricsFontScale),
+    playbackRate: clamp(raw.playbackRate ?? DEFAULT_SETTINGS.playbackRate, 0.5, 2.0, DEFAULT_SETTINGS.playbackRate),
+    customAccentHex:
+      typeof raw.customAccentHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.customAccentHex)
+        ? raw.customAccentHex
+        : DEFAULT_SETTINGS.customAccentHex,
     qualityGuard: {
       ...DEFAULT_SETTINGS.qualityGuard,
       ...(raw.qualityGuard ?? {}),

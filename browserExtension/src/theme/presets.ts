@@ -1,6 +1,10 @@
 import type {
+  VeloceCornerStyle,
+  VeloceGlassLightMode,
+  VeloceOutlineStyle,
   VelocePalette,
   VelocePresetId,
+  VeloceSettings,
   VeloceSurfaceStyle,
   VeloceVibrancy,
   VeloceVisualScene,
@@ -32,11 +36,39 @@ export const VELOCE_SURFACES: VeloceSurfaceStyle[] = [
   'AMOLED',
   'VELVET_MATTE',
   'BRUSHED_TITANIUM',
+  'SOFT_CLAY',
   'FROSTED_GLASS',
   'ACRYLIC',
   'LIQUID_GLASS',
+  'REAL_LIQUID_GLASS',
   'PRISM_GLASS',
 ];
+
+export const VELOCE_GLASS_LIGHT_SURFACES: ReadonlySet<VeloceSurfaceStyle> = new Set([
+  'LIQUID_GLASS',
+  'REAL_LIQUID_GLASS',
+  'PRISM_GLASS',
+]);
+
+export const VELOCE_TRANSLUCENT_SURFACES: ReadonlySet<VeloceSurfaceStyle> = new Set([
+  'FROSTED_GLASS',
+  'ACRYLIC',
+  'LIQUID_GLASS',
+  'REAL_LIQUID_GLASS',
+  'PRISM_GLASS',
+]);
+
+export const VELOCE_GLASS_LIGHT_MODES: VeloceGlassLightMode[] = [
+  'BALANCED',
+  'LEFT_SHINE',
+  'TOP_GLOW',
+  'CENTER_SPOT',
+  'DUAL_RIM',
+];
+
+export const VELOCE_CORNER_STYLES: VeloceCornerStyle[] = ['SHARP', 'BALANCED', 'SOFT'];
+
+export const VELOCE_OUTLINE_STYLES: VeloceOutlineStyle[] = ['ACCENT', 'GLASS_WHITE', 'GRADIENT'];
 
 export const VELOCE_SCENES: VeloceVisualScene[] = [
   'CLASSIC',
@@ -51,8 +83,9 @@ export const VELOCE_SCENES: VeloceVisualScene[] = [
 ];
 
 export function hexToRgb(hex: string): [number, number, number] {
-  const clean = hex.replace('#', '');
-  const n = parseInt(clean, 16);
+  const clean = hex.replace('#', '').trim();
+  const valid = /^[0-9a-fA-F]{6}$/.test(clean) ? clean : '2DD4BF';
+  const n = parseInt(valid, 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
@@ -131,9 +164,9 @@ export function buildMonochromePalette(surface: VeloceSurfaceStyle): VelocePalet
   const bgElevated = isAmoled ? '#0A0B0D' : '#13151A';
   const card = isAmoled ? '#111216' : '#1A1D24';
   const cardHover = isAmoled ? '#1A1C22' : '#232730';
-  const accentRgb: [number, number, number] = [226, 232, 240]; // Platinum silver
-  const primaryRgb: [number, number, number] = [148, 156, 168]; // Brushed graphite-silver
-  const secondaryRgb: [number, number, number] = [94, 102, 114]; // Deep slate
+  const accentRgb: [number, number, number] = [226, 232, 240];
+  const primaryRgb: [number, number, number] = [148, 156, 168];
+  const secondaryRgb: [number, number, number] = [94, 102, 114];
 
   return {
     bg,
@@ -200,6 +233,21 @@ export function buildPaletteFromPreset(
   };
 }
 
+export function buildPaletteFromCustomHex(
+  customHex: string,
+  vibrancy: VeloceVibrancy,
+  surface: VeloceSurfaceStyle,
+): VelocePalette {
+  const rgb = hexToRgb(customHex);
+  const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+  if (s < 0.06) {
+    return buildMonochromePalette(surface);
+  }
+  const secondaryHue = (h + 0.09) % 1;
+  const secondaryRgb = hslToRgb(secondaryHue, Math.min(0.95, s * 0.95), Math.min(0.68, Math.max(0.45, l)));
+  return buildPaletteFromRgb(rgb, secondaryRgb, false, vibrancy, surface);
+}
+
 export function buildPaletteFromRgb(
   dominantRgb: [number, number, number],
   secondaryRawRgb: [number, number, number],
@@ -261,4 +309,32 @@ export function applyPaletteToRoot(
   s.setProperty('--v-secondary-rgb', palette.secondaryRgb.join(', '));
   root.dataset.surface = surface;
   root.dataset.mono = palette.isMonochrome ? '1' : '0';
+}
+
+export function applyVisualSettingsToRoot(root: HTMLElement, settings: VeloceSettings): void {
+  const s = root.style;
+  root.dataset.surface = settings.surfaceStyle;
+  root.dataset.glassLight = settings.glassLightMode;
+  root.dataset.corner = settings.cornerStyle;
+  root.dataset.outline = settings.outlineEnabled ? settings.outlineStyle : 'OFF';
+  root.dataset.seekbar = settings.seekBarStyle;
+  root.dataset.shimmer = settings.seekBarShimmer ? '1' : '0';
+  root.dataset.lyricsFont = settings.lyricsFontStyle;
+  root.dataset.lyricsAlign = settings.lyricsAlign;
+  root.dataset.lyricsBlur = settings.lyricsDepthBlur ? '1' : '0';
+  root.dataset.batterySaver = settings.batterySaver ? '1' : '0';
+
+  const glassAlpha = Math.max(0.2, Math.min(0.85, settings.glassOpacity));
+  s.setProperty('--v-glass-alpha', glassAlpha.toFixed(2));
+  s.setProperty('--v-lyrics-scale', settings.lyricsFontScale.toFixed(2));
+
+  const radiusMap: Record<VeloceCornerStyle, [string, string, string]> = {
+    SHARP: ['8px', '6px', '12px'],
+    BALANCED: ['16px', '12px', '22px'],
+    SOFT: ['24px', '18px', '30px'],
+  };
+  const [rMed, rSm, rLg] = radiusMap[settings.cornerStyle] ?? radiusMap.BALANCED;
+  s.setProperty('--v-radius', rMed);
+  s.setProperty('--v-radius-sm', rSm);
+  s.setProperty('--v-radius-lg', rLg);
 }

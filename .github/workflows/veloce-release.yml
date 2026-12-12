@@ -118,20 +118,40 @@ jobs:
             -Pmetrolist.desktop.arch=x86_64 \
             --no-daemon --no-configuration-cache --console=plain
 
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "${{ inputs.tag }}" }
+          $ver = $tag.TrimStart('v')
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $fallback = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $fallback) { $isccPath = $fallback } else { throw "Inno Setup ISCC.exe not found" }
+          } else {
+            $isccPath = $iscc.Source
+          }
+          $appDir = (Resolve-Path "desktopApp/build/compose/binaries/main-release/app/Metrolist").Path
+          $outDir = (New-Item -ItemType Directory -Force -Path "release-assets").FullName
+          & $isccPath "/DAppVersion=$ver" "/DSourceDir=$appDir" "/DOutputDir=$outDir" "scripts/veloce-windows-setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed with exit code $LASTEXITCODE" }
+
       - name: Prepare Windows artifact
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
           $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "${{ inputs.tag }}" }
           $src = Get-ChildItem -Path "dist" -Filter "*.zip" | Select-Object -First 1
-          if (-not $src) { throw "Windows zip package not found in dist/" }
-          Copy-Item $src.FullName "release-assets/Veloce-Desktop-Windows-x64-${tag}.zip"
+          if ($src) {
+            Copy-Item $src.FullName "release-assets/Veloce-Desktop-Windows-x64-${tag}.zip"
+          }
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: veloce-windows
-          path: release-assets/Veloce-Desktop-Windows-*.zip
+          path: |
+            release-assets/Veloce-Setup-Windows-*.exe
+            release-assets/Veloce-Desktop-Windows-*.zip
 
   desktop-linux:
     name: Build Linux Packages (AppImage & DEB x64)
