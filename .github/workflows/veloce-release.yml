@@ -10,6 +10,11 @@ on:
         description: "Release tag (e.g. v1.0.0)"
         required: true
         default: "v1.0.0"
+      only_linux_deb:
+        description: "Only build Linux .deb and attach to existing release"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -17,6 +22,7 @@ permissions:
 jobs:
   android:
     name: Build Android Release APK
+    if: ${{ !inputs.only_linux_deb }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -69,6 +75,7 @@ jobs:
 
   desktop-windows:
     name: Build Windows Desktop (x64)
+    if: ${{ !inputs.only_linux_deb }}
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -127,7 +134,7 @@ jobs:
           path: release-assets/Veloce-Desktop-Windows-*.zip
 
   desktop-linux:
-    name: Build Linux AppImage (x64)
+    name: Build Linux Packages (AppImage & DEB x64)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -149,31 +156,53 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install AppImage tools
+      - name: Install Linux packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y file fuse libfuse2
+          sudo apt-get install -y file fuse libfuse2 fakeroot dpkg-dev binutils
 
       - name: Build Linux AppImage
+        if: ${{ !inputs.only_linux_deb }}
         run: |
           chmod +x scripts/build_appimage.sh
           ./scripts/build_appimage.sh -Pmetrolist.verifyPackaging=false
 
-      - name: Prepare Linux artifact
+      - name: Build Linux DEB package
+        run: |
+          ./gradlew :desktopApp:packageReleaseDeb \
+            -Pmetrolist.debug=false \
+            -Pmetrolist.verifyPackaging=false \
+            --no-daemon --no-configuration-cache --console=plain
+
+      - name: Prepare Linux artifacts
         run: |
           mkdir -p release-assets
           TAG="${GITHUB_REF_NAME:-${{ inputs.tag }}}"
-          cp dist/Metrolist.AppImage "release-assets/Veloce-Desktop-Linux-x64-${TAG}.AppImage"
-          chmod +x "release-assets/Veloce-Desktop-Linux-x64-${TAG}.AppImage"
+          if [ "${{ inputs.only_linux_deb }}" != "true" ]; then
+            cp dist/Metrolist.AppImage "release-assets/Veloce-Desktop-Linux-x64-${TAG}.AppImage"
+            chmod +x "release-assets/Veloce-Desktop-Linux-x64-${TAG}.AppImage"
+          fi
+          DEB=$(find desktopApp/build/compose/binaries -name "*.deb" | head -n 1)
+          test -n "$DEB" || { echo "Linux .deb package not found" >&2; exit 1; }
+          cp "$DEB" "release-assets/Veloce-Desktop-Linux-x64-${TAG}.deb"
 
-      - name: Upload Linux artifact
+      - name: Attach DEB directly to existing release
+        if: ${{ inputs.only_linux_deb }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag }}"
+          gh release upload "$TAG" "release-assets/Veloce-Desktop-Linux-x64-${TAG}.deb" --clobber --repo "${{ github.repository }}"
+
+      - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
           name: veloce-linux
-          path: release-assets/Veloce-Desktop-Linux-*.AppImage
+          path: release-assets/Veloce-Desktop-Linux-*
 
   desktop-macos:
     name: Build macOS DMG (Apple Silicon)
+    if: ${{ !inputs.only_linux_deb }}
     runs-on: macos-15
     steps:
       - name: Checkout repository
@@ -218,6 +247,7 @@ jobs:
 
   browser-extension:
     name: Build Browser Extensions (Chrome & Firefox)
+    if: ${{ !inputs.only_linux_deb }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -247,6 +277,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
+    if: ${{ !inputs.only_linux_deb }}
     needs: [android, desktop-windows, desktop-linux, desktop-macos, browser-extension]
     runs-on: ubuntu-latest
     steps:

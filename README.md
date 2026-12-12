@@ -58,7 +58,7 @@ Download prebuilt binaries and extension packages from the [**GitHub Releases**]
 | --- | --- | --- | --- |
 | **Android** (Phone & Tablet) | `.apk` (R8-optimized release) | Kotlin + Jetpack Compose + Media3 | Auto-detects phone vs. tablet layout with manual override in Settings |
 | **Windows** | Portable `.zip` (`.exe`) | Compose Multiplatform (JVM 25 + Skiko) | Native desktop window, low memory footprint, bundled FFmpeg audio |
-| **Linux** | `.AppImage` | Compose Multiplatform (JVM 25 + Skiko) | Portable single-file x64 AppImage with bundled FFmpeg |
+| **Linux** | `.AppImage` & `.deb` | Compose Multiplatform (JVM 25 + Skiko) | Portable x64 AppImage + Debian/Ubuntu `.deb` installer with bundled FFmpeg |
 | **macOS** | `.dmg` | Compose Multiplatform (JVM 25 + Skiko) | Apple Silicon (`arm64`) native disk image |
 | **Chrome / Edge / Brave** | `veloce-extension-chrome.zip` | Manifest V3 (Pure TypeScript + esbuild) | Activates natively on `music.youtube.com` (~79 KB packaged) |
 | **Firefox** | `veloce-extension-firefox.zip` | Manifest V3 (`browser_specific_settings`) | Same zero-framework engine built for Firefox |
@@ -151,6 +151,7 @@ cd veloce-music
 
 # Or target a specific package format:
 ./gradlew :desktopApp:createDistributable   # Windows portable directory
+./gradlew :desktopApp:packageReleaseDeb     # Linux Debian/Ubuntu .deb installer
 ./gradlew :desktopApp:packageAppImage       # Linux AppImage (requires appimagetool / fuse)
 ./gradlew :desktopApp:packageDmg            # macOS DMG (Apple Silicon / Intel)
 ```
