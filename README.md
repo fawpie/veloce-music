@@ -1,104 +1,196 @@
-# Veloce Music
+<div align="center">
 
-**Veloce** is an open-source, low-RAM, cross-platform YouTube Music client for **Android (Phone & Tablet)**, **Desktop (Windows, Linux, macOS)**, and **Web Browsers (Chrome, Edge, Brave, Opera, Firefox)**.
+<img src="desktopApp/src/desktopMain/resources/logo.png" alt="Veloce Logo" width="112" height="112" />
 
-> **Open-Source Attribution & License (GPL-3.0):**
-> Veloce is a modified fork of **[Metrolist](https://github.com/MetrolistGroup/Metrolist)** (which builds upon **InnerTune**) and is distributed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)). Full git history, copyright notices, and upstream attributions are preserved.
+# Veloce
 
----
+**A cross-platform, open-source YouTube Music client with an adaptive 3-pane interface, live dynamic color engine, synced karaoke, 3D Genre Globe, and an optional MV3 browser extension.**
 
-## Highlights
+[![Latest Release](https://img.shields.io/github/v/release/fawpie/veloce-music?style=flat-square&color=d97a82&label=release)](https://github.com/fawpie/veloce-music/releases/latest)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/fawpie/veloce-music/veloce-release.yml?style=flat-square&label=multi-platform%20ci)](https://github.com/fawpie/veloce-music/actions/workflows/veloce-release.yml)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue.svg?style=flat-square)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Web%20Ext-24292e?style=flat-square)](#platforms--downloads)
 
-- **Adaptive Multi-Platform UI** — Dedicated Phone (portrait & 2-column landscape), Tablet (3-pane shell), and Native Desktop (Windows / Linux / macOS) layouts with collapsible **Docked-to-Side** or **Floating Capsule** navigation rails.
-- **Low-RAM Native Desktop Engine** — Built with Compose Multiplatform + Skia GPU rendering + native FFmpeg audio/video decoding and tuned JVM memory flags (`-Xms32m -Xmx384m`, Compact Object Headers, native heap trimming) for ~110–180 MB typical RAM usage instead of 600 MB–1.2 GB Electron shells.
-- **Live Color & Surface Studio** — 10 color presets, automatic album-cover & live music-video color extraction (including monochrome/B&W cover & clip support), `Pastel / Balanced / Vivid` vibrancy, 10 surface & glass engines including GPU **Real Liquid Glass** (Android AGSL / Desktop Skia SkSL), and glass light distribution modes.
-- **9 Full-Screen Ambient Visual Scenes & Calm Karaoke** — Classic, Aurora Mesh, Cosmic Starfield, Cinematic Grain, interactive **Vinyl Turntable** (DJ drag-to-scrub & hold-to-pause), brightened **Retro Cassette**, Liquid Lava, **Soundwave Horizon**, and Prism Rays, paired with word-by-word synced karaoke and music-video timing alignment.
-- **3D Interactive Genre Globe** — Fibonacci 3D sphere for discovering 32+ genres with drag rotation, zoom, and one-tap **Random Genre** radio.
-- **Quality Guard & Smart Mix** — Preserves YouTube Music's recommendation algorithm while letting you filter out low-view/low-like uploads, unwanted keywords, duration outliers, and consecutive artist repeats, plus 6 crossfade/mix profiles.
-- **Listen Together & Collaborative Playlists** — Synchronized group listening rooms and YouTube Music collaborative playlist support.
-- **7-Step Live-Preview Onboarding Wizard** — Customize language (`TR`, `EN`, `DE`, `ES`, `FR`, `RU`), theme, surface, stage, quality, and shortcuts with live audio & synced lyrics before entering the app, or start instantly with the curated preset.
-- **Browser Extension (`browserExtension/`)** — Lightweight Manifest V3 extension (~25–50 MB RAM) that transforms `music.youtube.com` into the Veloce 3-pane interface with a 1-click **Veloce / Classic YT Music** toggle. Uses YouTube Music's native playback & session underneath and adheres strictly to Chrome Web Store policies (no ad-blocking, no downloading, no Premium bypass).
+<br />
+
+<img src="docs/screenshots/veloce-tablet-main.png" alt="Veloce 3-Pane Adaptive Workspace with Live Video & Synced Karaoke" width="960" />
+
+</div>
 
 ---
 
-## Repository Structure
+## Visual Tour
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/veloce-fullscreen-stage.png" alt="Veloce Split Fullscreen Stage with Song/Video Toggle and Karaoke Lyrics" />
+      <br />
+      <sub><strong>Fullscreen Stage</strong> — Song/Video switch, MV sync badge, and calm word-by-word karaoke</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/veloce-genre-globe.png" alt="Veloce 3D Genre Globe covering 173 regional genres" />
+      <br />
+      <sub><strong>3D Genre Globe</strong> — Explore 173 regional music genres on an interactive globe or galaxy view</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/veloce-tablet-main.png" alt="Veloce 3-Pane Home Workspace" />
+      <br />
+      <sub><strong>3-Pane Adaptive Workspace</strong> — Collapsible rail, native YouTube Music feed, and live Now Playing stage</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/veloce-settings.png" alt="Veloce Settings Studio with Live Theme Preview" />
+      <br />
+      <sub><strong>Settings Studio</strong> — Real-time preview for color engines, glass surfaces, layouts, and gestures</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Platforms & Downloads
+
+Download prebuilt binaries and extension packages from the [**GitHub Releases**](https://github.com/fawpie/veloce-music/releases/latest) page:
+
+| Platform | Package Format | Architecture / Engine | Notes |
+| --- | --- | --- | --- |
+| **Android** (Phone & Tablet) | `.apk` (R8-optimized release) | Kotlin + Jetpack Compose + Media3 | Auto-detects phone vs. tablet layout with manual override in Settings |
+| **Windows** | Portable `.zip` (`.exe`) | Compose Multiplatform (JVM 25 + Skiko) | Native desktop window, low memory footprint, bundled FFmpeg audio |
+| **Linux** | `.AppImage` | Compose Multiplatform (JVM 25 + Skiko) | Portable single-file x64 AppImage with bundled FFmpeg |
+| **macOS** | `.dmg` | Compose Multiplatform (JVM 25 + Skiko) | Apple Silicon (`arm64`) native disk image |
+| **Chrome / Edge / Brave** | `veloce-extension-chrome.zip` | Manifest V3 (Pure TypeScript + esbuild) | Activates natively on `music.youtube.com` (~79 KB packaged) |
+| **Firefox** | `veloce-extension-firefox.zip` | Manifest V3 (`browser_specific_settings`) | Same zero-framework engine built for Firefox |
+
+---
+
+## Core Features
+
+### Adaptive 3-Pane Interface (Phone, Tablet & Desktop)
+- **Unified spatial model:** Collapsible floating or docked navigation rail on the left, main browse/search/library canvas in the center, and an expandable live Now Playing stage on the right.
+- **Faithful YouTube Music recommendations:** Preserves YouTube Music's native recommendation ranking and Speed Dial on Home while letting you layer optional filters on top.
+- **Automatic device layout detection:** Automatically adapts between Phone and Tablet/Desktop layouts, with a manual interface switch in Settings.
+
+### Live Dynamic Color & Surface Engine
+- **Three color sources:** Curated presets, custom accent picker, or **Dynamic Artwork Color** derived live from the current track.
+- **Live Music Video color sampling:** Optionally samples frames from playing music videos to tint ambient glows and backdrops in real time.
+- **Monochrome-aware extraction:** Detects black-and-white / neutral album artwork so monochrome covers never bleed artificial blue or magenta tints.
+- **10 UI surface styles:** Includes Matte, Frosted, Smoked, Obsidian, and GPU-accelerated **Liquid Glass** surfaces with adjustable light dispersion.
+
+### Fullscreen Stage, Interactive Scenes & Calm Karaoke
+- **9 visual stage scenes:** Classic, Ambient Glow, **Interactive Vinyl Turntable** (touch & drag to scrub, hold to pause), **Retro Cassette**, Aurora Borealis, Starfield, Neon Grid, Prism Waves, and Soundwave Horizon.
+- **Word-by-word karaoke:** Smooth, low-blur word highlighting engineered for readability without distracting glow artifacts.
+- **Music Video sync awareness (`MV` badge):** Tracks timing offsets between studio audio tracks and longer official music videos so synced lyrics stay aligned.
+- **Song / Video instant toggle:** Switch seamlessly between audio cover artwork and official music video inside both the right-hand side stage and fullscreen player.
+
+### 3D Genre Globe & Quality Guard
+- **Interactive 3D Genre Globe:** Spin and zoom across **173 global music genres** mapped onto regional parcels (World Map & Galaxy views), or hit **Play Random Genre** for instant discovery.
+- **Quality Guard:** Optional filter layered on top of YouTube Music's algorithm to skip low-engagement or low-view tracks without breaking recommendation variety.
+- **Battery & Data Saver:** Reduces heavy backdrop animations and live video sampling when enabled.
+
+### Social & Customization
+- **Listen Together:** Synchronized listening sessions with friends over the built-in Listen Together protocol.
+- **Collaborative Playlists:** Create or convert playlists for shared curation.
+- **7-Step Guided Onboarding:** Interactive first-run studio with live preview audio so you can dial in language, theme, surface, layout, stage scene, playback, and gestures before landing on Home.
+- **Platform-aware gesture shortcuts:** Separate gesture mappings for Phone and Tablet modes so unsupported gestures are never exposed on the wrong form factor.
+
+### Lightweight MV3 Browser Extension
+- Located in [`browserExtension/`](browserExtension/), built in pure TypeScript + esbuild with **zero runtime UI frameworks** (no React/Vue/Electron overhead).
+- Enhances `https://music.youtube.com/*` directly with Veloce's dynamic artwork theming, compact glass surfaces, synced stage controls, and low memory overhead.
+- Packaged cleanly for Chrome Web Store and Firefox Add-ons compliance (no remote code execution, minimal host permissions scoped strictly to `music.youtube.com`).
+
+---
+
+## Project Architecture
 
 ```text
 veloce-music/
-├── shared/              # Kotlin Multiplatform core (Veloce theme/surface engine, Settings,
-│                        # Quality Guard, 6-language strings, FFmpeg desktop audio & video)
-├── androidApp/          # Android Phone & Tablet client (Jetpack Compose, Media3, AGSL)
-├── desktopApp/          # Native Windows, Linux & macOS client (Compose Desktop, Skia SkSL)
-├── browserExtension/    # Chrome / Edge / Brave / Firefox Manifest V3 extension (TypeScript)
-├── listenTogetherProto/ # Listen Together protocol definitions
-├── opusDecoder/         # Vendored Media3 / libopus JNI decoder
-├── docs/                # Architecture & build documentation
-├── LICENSE              # GNU General Public License v3.0
-└── .github/workflows/   # Automated multi-platform CI & GitHub Releases
+├── androidApp/            # Android phone & tablet client (Jetpack Compose, Media3, Material 3)
+├── desktopApp/            # Native Windows, Linux & macOS client (Compose Multiplatform JVM)
+│   └── src/jvmMain/kotlin/com/metrolist/desktop/veloce/
+├── shared/                # Shared Kotlin Multiplatform logic, InnerTube client, models & strings
+├── browserExtension/      # Manifest V3 Chrome & Firefox extension (TypeScript + esbuild)
+├── listenTogetherProto/   # Protobuf schema generation for Listen Together rooms
+├── opusDecoder/           # Vendored Media3/libopus JNI decoder for Android ARM ABIs
+└── .github/workflows/     # Multi-platform release pipeline (Android, Win, Linux, macOS, MV3)
 ```
 
 ---
 
-## Installation
-
-Download pre-built binaries for your platform from the **[GitHub Releases](https://github.com/fawpie/veloce-music/releases)** page:
-
-| Platform | Package | Notes |
-| --- | --- | --- |
-| **Android (Phone & Tablet)** | `Veloce-Android-*.apk` | Android 8.0+ (AGSL Real Liquid Glass requires Android 13+) |
-| **Windows (x64)** | `Veloce-Desktop-Windows-*.zip` | Extract & run `Veloce` / `Metrolist`. Unsigned open-source build: click *More info → Run anyway* if Windows SmartScreen prompts. |
-| **macOS (Apple Silicon)** | `Veloce-Desktop-macOS-*.dmg` | Drag to Applications. Unsigned open-source build: right-click → *Open* (or `xattr -cr`) on first launch. |
-| **Linux (x64)** | `Veloce-Desktop-Linux-*.AppImage` | `chmod +x Veloce-*.AppImage && ./Veloce-*.AppImage` |
-| **Chrome / Edge / Brave / Opera** | `veloce-extension-chrome-*.zip` | Unzip → open `chrome://extensions` → enable *Developer mode* → *Load unpacked*. |
-| **Firefox** | `veloce-extension-firefox-*.zip` | Open `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on* (select `manifest.json`). |
-
----
-
-## Building from Source
+## Building From Source
 
 ### Prerequisites
-- **JDK 21+** (Android & Desktop Gradle builds)
-- **Android SDK** (for `:androidApp`)
-- **Node.js 20+ & npm** (for `browserExtension/`)
+- **JDK 25** (Adoptium / Corretto) for Android & Desktop Gradle builds
+- **Android SDK** (compileSdk 36) for `androidApp`
+- **Node.js 20+** and `npm` for `browserExtension`
 
-### Commands
-
+### 1. Clone the Repository
 ```bash
-# Android Release APK
-./gradlew :androidApp:assembleRelease :androidApp:verifyReleaseComposeResources
-
-# Desktop (run directly on Windows / macOS / Linux)
-./gradlew :desktopApp:run
-
-# Desktop Packaging
-./gradlew :desktopApp:assembleWindowsRelease   # Windows portable zip
-./gradlew :desktopApp:packageReleaseDmg        # macOS DMG (on macOS)
-./scripts/build_appimage.sh                    # Linux AppImage (on Linux)
-
-# Browser Extension (Chrome + Firefox MV3)
-cd browserExtension
-npm ci
-npm run build
+git clone https://github.com/fawpie/veloce-music.git
+cd veloce-music
 ```
 
+### 2. Android (Debug or Release APK)
+```bash
+# Compile & assemble a debug APK
+./gradlew :androidApp:assembleFossDebug
+
+# Assemble an R8-optimized release APK
+./gradlew :androidApp:assembleFossRelease
+```
+> **Release signing:** For custom release keys, create a gitignored `keystore.properties` file in the repository root with `storeFile`, `storePassword`, `keyAlias`, and `keyPassword` (or pass `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` as environment variables). If omitted, Gradle falls back to the local debug keystore.
+
+### 3. Native Desktop (Windows, Linux, macOS)
+```bash
+# Run Veloce Desktop directly from source
+./gradlew :desktopApp:run
+
+# Package native platform distributables
+./gradlew :desktopApp:packageDistributionForCurrentOS
+
+# Or target a specific package format:
+./gradlew :desktopApp:createDistributable   # Windows portable directory
+./gradlew :desktopApp:packageAppImage       # Linux AppImage (requires appimagetool / fuse)
+./gradlew :desktopApp:packageDmg            # macOS DMG (Apple Silicon / Intel)
+```
+> **Audio playback on desktop:** Desktop builds bundle FFmpeg binaries via the `prepareDesktopFfmpeg` Gradle task. See `.github/workflows/veloce-release.yml` for the exact CI flags used for each OS.
+
+### 4. Browser Extension (Chrome & Firefox)
+```bash
+cd browserExtension
+npm ci
+npm run typecheck
+npm run build
+```
+Compiled outputs are written to:
+- `browserExtension/dist/chrome/` and `browserExtension/dist/veloce-extension-chrome.zip`
+- `browserExtension/dist/firefox/` and `browserExtension/dist/veloce-extension-firefox.zip`
+
+**Load unpacked in Chrome / Edge / Brave:**
+1. Open `chrome://extensions`
+2. Enable **Developer mode** (top right)
+3. Click **Load unpacked** and select `browserExtension/dist/chrome`
+4. Open [music.youtube.com](https://music.youtube.com) — Veloce activates automatically.
+
+**Load temporarily in Firefox:**
+1. Open `about:debugging#/runtime/this-firefox`
+2. Click **Load Temporary Add-on...** and select `browserExtension/dist/firefox/manifest.json`
+
 ---
 
-## Summary of Modifications over Upstream Metrolist
+## Open-Source License & Attribution
 
-Per **GPL-3.0 Section 5(a)**, the primary modifications introduced in **Veloce Music** include:
-- Complete Veloce UI redesign across Android (Phone + Tablet) and Desktop (`androidApp/.../veloce/`, `desktopApp/.../veloce/`), including 3-pane adaptive shells, Docked & Floating Capsule navigation rails, and the 7-step live-preview onboarding wizard.
-- Unified Veloce Theme, Surface & Glass Engine (`VeloceThemeEngine.kt`, `VeloceSurface.kt`, `VeloceThemeStudio.kt`) with 10 surfaces, GPU liquid glass (AGSL & Skia SkSL), live music-video color extraction, and monochrome B&W cover/video support.
-- 9 Full-Screen Ambient Visual Scenes (including interactive Vinyl Turntable, Retro Cassette, and Soundwave Horizon) and calm word-by-word synced karaoke.
-- Interactive 3D Fibonacci Genre Globe, Quality Guard radio filter (`QualityGuard.kt`), and Smart Mix presets.
-- Full 6-language Veloce localization (`TR`, `EN`, `DE`, `ES`, `FR`, `RU`).
-- Standalone Manifest V3 Browser Extension (`browserExtension/`) for `music.youtube.com`.
+Veloce is free and open-source software licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [`LICENSE`](LICENSE) for full terms.
+
+Veloce is an independent fork and cross-platform evolution built on the foundation of:
+- [**Metrolist**](https://github.com/MetrolistGroup/Metrolist) — Upstream YouTube Music client architecture, InnerTube integration, and Listen Together protocol (full upstream git commit history is preserved in this repository).
+- [**InnerTune**](https://github.com/z-huang/InnerTune) — Original open-source Material 3 YouTube Music Android client.
+
+All upstream copyright notices, license headers, and commit provenance remain intact in accordance with GPL-3.0.
 
 ---
 
-## License & Credits
+## Disclaimer
 
-- **License:** [GNU General Public License v3.0 (GPL-3.0)](LICENSE)
-- **Upstream Base:** [Metrolist](https://github.com/MetrolistGroup/Metrolist) & [InnerTune](https://github.com/z-huang/InnerTune)
-- **Synced Lyrics (Browser Extension):** Optional public lookup via [LRCLIB](https://lrclib.net/)
-
-All third-party trademarks (YouTube, YouTube Music, Google, Chrome, Firefox, Spotify) belong to their respective owners. Veloce is an independent open-source project and is not affiliated with or endorsed by Google LLC.
+Veloce is an independent, community-developed client and is **not affiliated with, endorsed by, or sponsored by Google LLC or YouTube**. All trademarks, album artwork, and streaming content belong to their respective copyright holders.
