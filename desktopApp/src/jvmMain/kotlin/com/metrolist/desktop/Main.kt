@@ -1359,40 +1359,27 @@ private fun runDesktopApp(args: Array<String>) {
             UiState.seedColor
 
         val dynamicIcon =
-            remember(iconColor) {
+            remember(logoPainter) {
                 object : Painter() {
                     override val intrinsicSize: Size = Size(256f, 256f)
 
                     override fun DrawScope.onDraw() {
-                        drawCircle(
-                            brush = iconGradient(iconColor, Offset.Zero, Offset(size.width, size.height)),
-                            radius = size.minDimension / 2,
-                            center = center,
-                        )
-                        drawIconForeground(logoPainter, iconColor, Offset.Zero, size)
+                        with(logoPainter) {
+                            draw(size = this@onDraw.size)
+                        }
                     }
                 }
             }
 
-        // macOS icons sit inside a "squircle" (rounded-square) inset from the full canvas,
-        // unlike the plain circle used elsewhere. Taskbar.setIconImage() doesn't mask this
-        // automatically, so the shape has to be baked in to match other Dock icons.
         val macDockIcon =
-            remember(iconColor) {
+            remember(logoPainter) {
                 object : Painter() {
                     override val intrinsicSize: Size = Size(256f, 256f)
 
                     override fun DrawScope.onDraw() {
-                        val inset = size.minDimension * 0.1f
-                        val contentTopLeft = Offset(inset, inset)
-                        val contentSize = Size(size.width - inset * 2, size.height - inset * 2)
-                        drawRoundRect(
-                            brush = iconGradient(iconColor, contentTopLeft, contentTopLeft + Offset(contentSize.width, contentSize.height)),
-                            topLeft = contentTopLeft,
-                            size = contentSize,
-                            cornerRadius = CornerRadius(contentSize.minDimension * 0.22f),
-                        )
-                        drawIconForeground(logoPainter, iconColor, contentTopLeft, contentSize)
+                        with(logoPainter) {
+                            draw(size = this@onDraw.size)
+                        }
                     }
                 }
             }

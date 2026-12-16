@@ -543,10 +543,84 @@ object VeloceDesktopIcons {
             }
         }
     }
+
+    val ChevronRight: ImageVector by lazy {
+        vector("ChevronRight") {
+            strokePath(2.0f) {
+                moveTo(9f, 5f)
+                lineTo(16f, 12f)
+                lineTo(9f, 19f)
+            }
+        }
+    }
+
+    val ChevronDown: ImageVector by lazy {
+        vector("ChevronDown") {
+            strokePath(2.0f) {
+                moveTo(5f, 9f)
+                lineTo(12f, 16f)
+                lineTo(19f, 9f)
+            }
+        }
+    }
+
+    val Radio: ImageVector by lazy {
+        vector("Radio") {
+            strokePath(1.8f) {
+                moveTo(13.5f, 12f)
+                arcTo(1.5f, 1.5f, 0f, true, true, 10.5f, 12f)
+                arcTo(1.5f, 1.5f, 0f, true, true, 13.5f, 12f)
+                moveTo(8.5f, 8.5f)
+                arcTo(5f, 5f, 0f, false, false, 8.5f, 15.5f)
+                moveTo(15.5f, 8.5f)
+                arcTo(5f, 5f, 0f, false, true, 15.5f, 15.5f)
+                moveTo(5.6f, 5.8f)
+                arcTo(9f, 9f, 0f, false, false, 5.6f, 18.2f)
+                moveTo(18.4f, 5.8f)
+                arcTo(9f, 9f, 0f, false, true, 18.4f, 18.2f)
+            }
+        }
+    }
+
+    val Lyrics: ImageVector by lazy {
+        vector("Lyrics") {
+            strokePath(1.9f) {
+                moveTo(4f, 6.5f)
+                horizontalLineTo(18f)
+                moveTo(4f, 11f)
+                horizontalLineTo(15f)
+                moveTo(4f, 15.5f)
+                horizontalLineTo(11f)
+                moveTo(16.5f, 13f)
+                verticalLineTo(18.5f)
+                moveTo(16.5f, 13f)
+                lineTo(20f, 12f)
+                moveTo(16.5f, 18.5f)
+                arcTo(1.6f, 1.6f, 0f, true, true, 13.3f, 18.5f)
+                arcTo(1.6f, 1.6f, 0f, true, true, 16.5f, 18.5f)
+            }
+        }
+    }
+
+    val MoreVert: ImageVector by lazy {
+        vector("MoreVert") {
+            path(fill = black) {
+                moveTo(13.3f, 6f)
+                arcTo(1.3f, 1.3f, 0f, true, true, 10.7f, 6f)
+                arcTo(1.3f, 1.3f, 0f, true, true, 13.3f, 6f)
+                moveTo(13.3f, 12f)
+                arcTo(1.3f, 1.3f, 0f, true, true, 10.7f, 12f)
+                arcTo(1.3f, 1.3f, 0f, true, true, 13.3f, 12f)
+                moveTo(13.3f, 18f)
+                arcTo(1.3f, 1.3f, 0f, true, true, 10.7f, 18f)
+                arcTo(1.3f, 1.3f, 0f, true, true, 13.3f, 18f)
+            }
+        }
+    }
 }
 
 /**
- * Faceted Turquoise-to-Indigo V-Prism + 4 Subtle Nested Acoustic Bars Veloce Brand Logo.
+ * Transparent Floating Faceted Wave-Prism V + 4 Acoustic Bars Veloce Brand Logo.
  */
 @Composable
 fun VeloceDesktopBrandLogo(
@@ -556,57 +630,89 @@ fun VeloceDesktopBrandLogo(
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
+        fun px(x: Float) = ((x - 54f) * 1.66f + 54f) / 108f * w
+        fun py(y: Float) = ((y - 56.2f) * 1.66f + 54f) / 108f * h
 
-        // Deep obsidian rounded squircle tile
-        drawRoundRect(
-            brush = Brush.linearGradient(listOf(Color(0xFF0A0F1A), Color(0xFF11192B))),
-            cornerRadius = CornerRadius(w * 0.26f, h * 0.26f),
-            size = this.size,
-        )
-
-        // Left V wing (turquoise -> cyan)
-        val leftWing =
+        // Left outer cyan wing facet
+        val f1 =
             Path().apply {
-                moveTo(w * 0.20f, h * 0.26f)
-                lineTo(w * 0.36f, h * 0.26f)
-                lineTo(w * 0.50f, h * 0.72f)
-                lineTo(w * 0.42f, h * 0.78f)
+                moveTo(px(24.5f), py(39.0f))
+                lineTo(px(41.5f), py(45.2f))
+                lineTo(px(44.2f), py(69.8f))
                 close()
             }
-        drawPath(
-            path = leftWing,
-            brush = Brush.linearGradient(listOf(Color(0xFF2DD4BF), Color(0xFF06B6D4))),
-        )
+        drawPath(f1, Brush.linearGradient(listOf(Color(0xFF00F0FF), Color(0xFF06B6D4), Color(0xFF2563EB)), Offset(px(24.5f), py(39f)), Offset(px(44.2f), py(69.8f))))
 
-        // Right V wing (cyan -> indigo)
-        val rightWing =
+        // Left inner ribbon bevel
+        val f2 =
             Path().apply {
-                moveTo(w * 0.80f, h * 0.26f)
-                lineTo(w * 0.64f, h * 0.26f)
-                lineTo(w * 0.50f, h * 0.72f)
-                lineTo(w * 0.58f, h * 0.78f)
+                moveTo(px(24.5f), py(39.0f))
+                lineTo(px(42.0f), py(51.2f))
+                lineTo(px(54.0f), py(63.2f))
+                lineTo(px(44.2f), py(69.8f))
                 close()
             }
-        drawPath(
-            path = rightWing,
-            brush = Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF6366F1))),
-        )
+        drawPath(f2, Brush.linearGradient(listOf(Color(0xFF67E8F9), Color(0xFF38BDF8), Color(0xFF3B82F6)), Offset(px(28f), py(42f)), Offset(px(54f), py(68f))))
 
-        // 4 subtle nested acoustic bars centered inside the V
-        val barHeights = listOf(0.14f, 0.24f, 0.20f, 0.12f)
-        val barWidth = w * 0.046f
-        val gap = w * 0.032f
-        val totalBarsW = barHeights.size * barWidth + (barHeights.size - 1) * gap
-        val startX = (w - totalBarsW) / 2f
-        val baseY = h * 0.50f
-        barHeights.forEachIndexed { idx, frac ->
-            val bh = h * frac
-            val bx = startX + idx * (barWidth + gap)
+        // Right outer violet-indigo wing facet
+        val f3 =
+            Path().apply {
+                moveTo(px(83.5f), py(39.0f))
+                lineTo(px(66.5f), py(45.2f))
+                lineTo(px(63.8f), py(69.8f))
+                close()
+            }
+        drawPath(f3, Brush.linearGradient(listOf(Color(0xFF9333EA), Color(0xFF6366F1), Color(0xFF4F46E5)), Offset(px(83.5f), py(39f)), Offset(px(63.8f), py(69.8f))))
+
+        // Right sweeping front ribbon facet
+        val f4 =
+            Path().apply {
+                moveTo(px(83.5f), py(39.0f))
+                lineTo(px(64.8f), py(52.6f))
+                lineTo(px(44.2f), py(69.8f))
+                lineTo(px(54.0f), py(77.6f))
+                lineTo(px(63.8f), py(69.8f))
+                close()
+            }
+        drawPath(f4, Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFF6366F1), Color(0xFF3B82F6)), Offset(px(82f), py(40f)), Offset(px(48f), py(77f))))
+
+        // Specular ridge highlights
+        val hl1 =
+            Path().apply {
+                moveTo(px(24.5f), py(39.0f))
+                lineTo(px(41.5f), py(45.2f))
+                lineTo(px(42.0f), py(47.2f))
+                lineTo(px(26.8f), py(41.4f))
+                close()
+            }
+        drawPath(hl1, Color(0x70FFFFFF))
+        val hl2 =
+            Path().apply {
+                moveTo(px(83.5f), py(39.0f))
+                lineTo(px(66.5f), py(45.2f))
+                lineTo(px(66.0f), py(47.2f))
+                lineTo(px(81.2f), py(41.4f))
+                close()
+            }
+        drawPath(hl2, Color(0x52E9D5FF))
+
+        // 4 floating acoustic equalizer bars
+        listOf(
+            Triple(45.8f, 40.0f, 12.0f) to Color(0xD0E0F2FE),
+            Triple(50.3f, 34.7f, 21.6f) to Color(0xF0F0FDFA),
+            Triple(54.8f, 37.5f, 16.6f) to Color(0xE6CCFBF1),
+            Triple(59.3f, 41.0f, 9.9f) to Color(0xCCDDD6FE),
+        ).forEach { (dims, color) ->
+            val (bx0, by0, bh) = dims
+            val left = px(bx0)
+            val top = py(by0)
+            val bw = px(bx0 + 3.0f) - left
+            val barH = py(by0 + bh) - top
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.88f),
-                topLeft = Offset(bx, baseY - bh / 2f),
-                size = Size(barWidth, bh),
-                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                color = color,
+                topLeft = Offset(left, top),
+                size = Size(bw, barH),
+                cornerRadius = CornerRadius(bw / 2f, bw / 2f),
             )
         }
     }

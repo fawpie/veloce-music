@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.desktop.auth.readWindowsLoginHelperOutput
+import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.ui.DesktopDensityProvider
 import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
@@ -76,6 +77,7 @@ import com.metrolist.shared.generated.resources.login_helper_not_found
 import com.metrolist.shared.generated.resources.login_successful_syncing
 import com.metrolist.shared.generated.resources.login_window_closed_or_failed
 import com.metrolist.shared.generated.resources.login_window_closed_unfinished
+import com.metrolist.shared.generated.resources.token_login
 import com.metrolist.shared.generated.resources.ready_to_start_login
 import com.metrolist.shared.generated.resources.retry_cleanup
 import com.metrolist.shared.generated.resources.sign_in_youtube_music
@@ -584,8 +586,19 @@ private fun WindowsHelperContent(
         }
 
         Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
-            Text(stringResource(Res.string.cancel))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(
+                onClick = {
+                    onDismissRequest()
+                    UiState.showTokenLogin = true
+                },
+                shapes = ButtonDefaults.shapes(),
+            ) {
+                Text(stringResource(Res.string.token_login))
+            }
+            OutlinedButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(Res.string.cancel))
+            }
         }
     }
 }

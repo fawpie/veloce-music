@@ -10,6 +10,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -633,7 +634,7 @@ fun VeloceDesktopRetroCassette(
 }
 
 /**
- * Custom Desktop Seekbar supporting With-Thumb, Thumbless, Elastic Live Gradient, Static Reveal & Shimmer.
+ * 1:1 Android Tablet VeloceSeekBar (With-Thumb, Thumbless, Elastic Live Gradient, Static Reveal & subtle horizontal sheen — NO rolling white bead!).
  */
 @Composable
 fun VeloceDesktopSeekBar(
@@ -644,22 +645,35 @@ fun VeloceDesktopSeekBar(
     shimmerEnabled: Boolean,
     onSeek: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    thumbColor: Color = Color.White,
 ) {
     var widthPx by remember { mutableFloatStateOf(1f) }
     var dragFraction by remember { mutableFloatStateOf(-1f) }
-    val shown = (if (dragFraction >= 0f) dragFraction else progress).coerceIn(0f, 1f)
-    val inf = rememberInfiniteTransition(label = "dSeekShim")
-    val shimmer by inf.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2_400, easing = LinearEasing), RepeatMode.Restart),
-        label = "dSeekShimVal",
+    val dragging = dragFraction >= 0f
+    val shown = (if (dragging) dragFraction else progress).coerceIn(0f, 1f)
+    val thumbless = seekBarStyle == VeloceSeekBarStyle.THUMBLESS
+    val trackHeight by animateDpAsState(
+        targetValue =
+            when {
+                thumbless && dragging -> 9.dp
+                thumbless -> 6.dp
+                dragging -> 6.dp
+                else -> 4.dp
+            },
+        label = "dSeekTrackH",
+    )
+    val thumbRadius by animateDpAsState(targetValue = if (dragging) 7.dp else 5.5.dp, label = "dSeekThumbR")
+    val shimmerOffset by rememberInfiniteTransition(label = "dSeekShim").animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(tween(1_800, easing = LinearEasing), RepeatMode.Restart),
+        label = "dSeekShimPos",
     )
 
     Box(
         modifier =
             modifier
-                .height(22.dp)
+                .height(26.dp)
                 .onSizeChanged { widthPx = it.width.coerceAtLeast(1).toFloat() }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
@@ -681,41 +695,65 @@ fun VeloceDesktopSeekBar(
                 },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(12.dp)) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
             val cy = size.height / 2f
-            val trackH = if (seekBarStyle == VeloceSeekBarStyle.THUMBLESS) 6.dp.toPx() else 4.dp.toPx()
-            val fillW = size.width * shown
+            val hPx = trackHeight.toPx()
+            val top = cy - hPx / 2f
+            val r = hPx / 2f
+            val activeW = size.width * shown
+
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.16f),
-                topLeft = Offset(0f, cy - trackH / 2f),
-                size = Size(size.width, trackH),
-                cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
+                color = Color.White.copy(alpha = 0.22f),
+                topLeft = Offset(0f, top),
+                size = Size(size.width, hPx),
+                cornerRadius = CornerRadius(r, r),
             )
-            if (fillW > 1f) {
-                val endX = if (gradientMode == VeloceSeekBarGradientMode.ELASTIC_LIVE) fillW else size.width
-                val grad =
-                    Brush.horizontalGradient(
-                        colors = listOf(accentColor.copy(alpha = 0.78f), accentColor, lerp(accentColor, Color.White, 0.35f)),
-                        startX = 0f,
-                        endX = endX.coerceAtLeast(4f),
-                    )
+            if (activeW > 0f) {
+                val endX =
+                    if (gradientMode == VeloceSeekBarGradientMode.ELASTIC_LIVE) {
+                        activeW.coerceAtLeast(1f)
+                    } else {
+                        size.width.coerceAtLeast(1f)
+                    }
+                val midColor = lerp(Color.White, accentColor, 0.48f)
                 drawRoundRect(
-                    brush = grad,
-                    topLeft = Offset(0f, cy - trackH / 2f),
-                    size = Size(fillW, trackH),
-                    cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
+                    brush =
+                        Brush.horizontalGradient(
+                            colors = listOf(Color.White, midColor, accentColor),
+                            startX = 0f,
+                            endX = endX,
+                        ),
+                    topLeft = Offset(0f, top),
+                    size = Size(activeW, hPx),
+                    cornerRadius = CornerRadius(r, r),
                 )
-                if (shimmerEnabled && !Settings.shared.veloceBatterySaverEnabled) {
-                    val sx = fillW * shimmer
-                    drawCircle(
-                        brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.45f), Color.Transparent), Offset(sx, cy), trackH * 2.2f),
-                        radius = trackH * 2.2f,
-                        center = Offset(sx, cy),
+                if (shimmerEnabled && !Settings.shared.veloceBatterySaverEnabled && activeW > 12f) {
+                    val centerX = shimmerOffset * activeW
+                    val span = (activeW * 0.35f).coerceAtLeast(24f)
+                    drawRoundRect(
+                        brush =
+                            Brush.horizontalGradient(
+                                colors =
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.32f),
+                                        Color.Transparent,
+                                    ),
+                                startX = centerX - span,
+                                endX = centerX + span,
+                            ),
+                        topLeft = Offset(0f, top),
+                        size = Size(activeW, hPx),
+                        cornerRadius = CornerRadius(r, r),
                     )
                 }
             }
-            if (seekBarStyle == VeloceSeekBarStyle.WITH_THUMB) {
-                drawCircle(color = Color.White, radius = 6.dp.toPx(), center = Offset(fillW.coerceIn(6f, size.width - 6f), cy))
+            if (!thumbless) {
+                drawCircle(
+                    color = thumbColor,
+                    radius = thumbRadius.toPx(),
+                    center = Offset(activeW.coerceIn(thumbRadius.toPx(), (size.width - thumbRadius.toPx()).coerceAtLeast(thumbRadius.toPx())), cy),
+                )
             }
         }
     }

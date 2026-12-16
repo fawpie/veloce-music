@@ -57,10 +57,10 @@ Download prebuilt binaries and extension packages from the [**GitHub Releases**]
 | Platform | Package Format | Architecture / Engine | Notes |
 | --- | --- | --- | --- |
 | **Android** (Phone & Tablet) | `.apk` (R8-optimized release) | Kotlin + Jetpack Compose + Media3 | Auto-detects phone vs. tablet layout with manual override in Settings |
-| **Windows** | Portable `.zip` (`.exe`) | Compose Multiplatform (JVM 25 + Skiko) | Native desktop window, low memory footprint, bundled FFmpeg audio |
+| **Windows** | Setup Installer (`.exe`) & Portable `.zip` | Compose Multiplatform (JVM 25 + Skiko) | Inno Setup installer (Desktop & Start Menu shortcuts) + portable archive with bundled FFmpeg & WebView2 login helper |
 | **Linux** | `.AppImage` & `.deb` | Compose Multiplatform (JVM 25 + Skiko) | Portable x64 AppImage + Debian/Ubuntu `.deb` installer with bundled FFmpeg |
 | **macOS** | `.dmg` | Compose Multiplatform (JVM 25 + Skiko) | Apple Silicon (`arm64`) native disk image |
-| **Chrome / Edge / Brave** | `veloce-extension-chrome.zip` | Manifest V3 (Pure TypeScript + esbuild) | Activates natively on `music.youtube.com` (~79 KB packaged) |
+| **Chrome / Edge / Brave** | `veloce-extension-chrome.zip` | Manifest V3 (Pure TypeScript + esbuild) | Full Veloce 3-pane workspace, 3D Globe & Studio natively on `music.youtube.com` (~104 KB packaged) |
 | **Firefox** | `veloce-extension-firefox.zip` | Manifest V3 (`browser_specific_settings`) | Same zero-framework engine built for Firefox |
 
 ---

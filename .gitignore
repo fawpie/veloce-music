@@ -38,6 +38,7 @@ bin/
 external/
 desktopApp/src/desktopMain/resources/windows/*.exe
 desktopApp/src/desktopMain/resources/windows/*.dll
+desktopApp/src/desktopMain/resources/windows/*.sha256
 desktopApp/src/desktopMain/resources/linux/bgutil-ytdlp-pot-provider-rs
 desktopApp/src/desktopMain/resources/macos/bgutil-ytdlp-pot-provider-rs
 /desktopApp/src/jvmMain/proto/listentogether.proto

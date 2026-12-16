@@ -190,18 +190,13 @@ const BARS = [
 ];
 
 function sampleIconPixel(u, v) {
-  // u, v in [0, 108]
-  if (!pointInRoundedRect(u, v, 3, 3, 105, 105, 24)) {
-    return [0, 0, 0, 0];
-  }
+  // u, v in [0, 108] — 100% transparent canvas with crisp floating V-Prism + 4 Acoustic Bars
+  let col = [0, 0, 0, 0];
 
-  let col = sampleLinearGradient(u, v, 8, 4, 100, 104, BG_GRAD);
-  col = blendOver(col, sampleRadialGradient(u, v, 34, 40, 48, CYAN_BLOOM));
-  col = blendOver(col, sampleRadialGradient(u, v, 74, 66, 46, INDIGO_BLOOM));
-
-  // Scale foreground slightly (1.28x around center 54,56) so the V fills extension icon cleanly
-  const fx = (u - 54) / 1.28 + 54;
-  const fy = (v - 54) / 1.28 + 56.5;
+  // Center of the faceted V-prism + bars bounding box is (54, 56.15), width ~59, height ~42.9.
+  // Scale 1.66x so it fills ~91% of width cleanly with generous breathing margin & zero clipping.
+  const fx = (u - 54) / 1.66 + 54;
+  const fy = (v - 54) / 1.66 + 56.2;
 
   for (const f of FACETS) {
     if (pointInPolygon(fx, fy, f.pts)) {
@@ -218,11 +213,6 @@ function sampleIconPixel(u, v) {
     if (pointInCapsule(fx, fy, b.x0, b.y0, b.x1, b.y1)) {
       col = blendOver(col, b.color);
     }
-  }
-
-  // Subtle glass rim border inside rounded square
-  if (!pointInRoundedRect(u, v, 5.2, 5.2, 102.8, 102.8, 22)) {
-    col = blendOver(col, [255, 255, 255, 0.14]);
   }
 
   return col;
@@ -315,23 +305,8 @@ function renderIconPng(size) {
   return encodePng(size, size, rgba);
 }
 
-const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
   <defs>
-    <linearGradient id="bg" x1="8" y1="4" x2="100" y2="104" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#050811"/>
-      <stop offset="50%" stop-color="#0B1222"/>
-      <stop offset="100%" stop-color="#090D1A"/>
-    </linearGradient>
-    <radialGradient id="cyanBloom" cx="34" cy="40" r="48" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.30"/>
-      <stop offset="60%" stop-color="#14B8A6" stop-opacity="0.10"/>
-      <stop offset="100%" stop-color="#14B8A6" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="indigoBloom" cx="74" cy="66" r="46" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.32"/>
-      <stop offset="60%" stop-color="#8B5CF6" stop-opacity="0.11"/>
-      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0"/>
-    </radialGradient>
     <linearGradient id="f1" x1="24.5" y1="39" x2="44.2" y2="69.8" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#00F0FF"/>
       <stop offset="55%" stop-color="#06B6D4"/>
@@ -353,24 +328,58 @@ const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" 
       <stop offset="100%" stop-color="#3B82F6"/>
     </linearGradient>
   </defs>
-  <rect x="3" y="3" width="102" height="102" rx="24" fill="url(#bg)"/>
-  <rect x="3" y="3" width="102" height="102" rx="24" fill="url(#cyanBloom)"/>
-  <rect x="3" y="3" width="102" height="102" rx="24" fill="url(#indigoBloom)"/>
-  <g transform="translate(54 54) scale(1.28) translate(-54 -56.5)">
+  <g transform="translate(54 54) scale(1.66) translate(-54 -56.2)">
     <path d="M24.5,39.0 L41.5,45.2 L44.2,69.8 Z" fill="url(#f1)"/>
     <path d="M24.5,39.0 L42.0,51.2 L54.0,63.2 L44.2,69.8 Z" fill="url(#f2)"/>
     <path d="M83.5,39.0 L66.5,45.2 L63.8,69.8 Z" fill="url(#f3)"/>
     <path d="M83.5,39.0 L64.8,52.6 L44.2,69.8 L54.0,77.6 L63.8,69.8 Z" fill="url(#f4)"/>
-    <path d="M24.5,39.0 L41.5,45.2 L42.0,47.2 L26.8,41.4 Z" fill="#FFFFFF" fill-opacity="0.40"/>
-    <path d="M83.5,39.0 L66.5,45.2 L66.0,47.2 L81.2,41.4 Z" fill="#E9D5FF" fill-opacity="0.28"/>
-    <rect x="45.8" y="40.0" width="3.0" height="12.0" rx="1.5" fill="#E0F2FE" fill-opacity="0.50"/>
-    <rect x="50.3" y="34.7" width="3.0" height="21.6" rx="1.5" fill="#F0FDFA" fill-opacity="0.63"/>
-    <rect x="54.8" y="37.5" width="3.0" height="16.6" rx="1.5" fill="#CCFBF1" fill-opacity="0.59"/>
-    <rect x="59.3" y="41.0" width="3.0" height="9.9" rx="1.5" fill="#DDD6FE" fill-opacity="0.48"/>
+    <path d="M24.5,39.0 L41.5,45.2 L42.0,47.2 L26.8,41.4 Z" fill="#FFFFFF" fill-opacity="0.44"/>
+    <path d="M83.5,39.0 L66.5,45.2 L66.0,47.2 L81.2,41.4 Z" fill="#E9D5FF" fill-opacity="0.32"/>
+    <rect x="45.8" y="40.0" width="3.0" height="12.0" rx="1.5" fill="#E0F2FE" fill-opacity="0.82"/>
+    <rect x="50.3" y="34.7" width="3.0" height="21.6" rx="1.5" fill="#F0FDFA" fill-opacity="0.94"/>
+    <rect x="54.8" y="37.5" width="3.0" height="16.6" rx="1.5" fill="#CCFBF1" fill-opacity="0.90"/>
+    <rect x="59.3" y="41.0" width="3.0" height="9.9" rx="1.5" fill="#DDD6FE" fill-opacity="0.80"/>
   </g>
-  <rect x="4" y="4" width="100" height="100" rx="23" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="2"/>
 </svg>
 `;
+
+function buildIco(pngEntries) {
+  const count = pngEntries.length;
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(count, 4);
+
+  const dir = Buffer.alloc(count * 16);
+  let offset = 6 + count * 16;
+  pngEntries.forEach(({ size, data }, i) => {
+    const off = i * 16;
+    dir[off] = size >= 256 ? 0 : size;
+    dir[off + 1] = size >= 256 ? 0 : size;
+    dir[off + 2] = 0;
+    dir[off + 3] = 0;
+    dir.writeUInt16LE(1, off + 4);
+    dir.writeUInt16LE(32, off + 6);
+    dir.writeUInt32LE(data.length, off + 8);
+    dir.writeUInt32LE(offset, off + 12);
+    offset += data.length;
+  });
+  return Buffer.concat([header, dir, ...pngEntries.map((e) => e.data)]);
+}
+
+function buildIcns(entries) {
+  const chunks = entries.map(({ type, data }) => {
+    const hdr = Buffer.alloc(8);
+    hdr.write(type, 0, 4, 'ascii');
+    hdr.writeUInt32BE(8 + data.length, 4);
+    return Buffer.concat([hdr, data]);
+  });
+  const body = Buffer.concat(chunks);
+  const top = Buffer.alloc(8);
+  top.write('icns', 0, 4, 'ascii');
+  top.writeUInt32BE(8 + body.length, 4);
+  return Buffer.concat([top, body]);
+}
 
 export function generateIcons() {
   fs.mkdirSync(ICONS_DIR, { recursive: true });
@@ -381,7 +390,44 @@ export function generateIcons() {
   fs.writeFileSync(path.join(ICONS_DIR, 'logo.svg'), LOGO_SVG, 'utf8');
 }
 
+export function generateDesktopIcons() {
+  const desktopRes = path.resolve(import.meta.dirname, '..', '..', 'desktopApp', 'src', 'desktopMain', 'resources');
+  if (!fs.existsSync(desktopRes)) return;
+  const p16 = renderIconPng(16);
+  const p32 = renderIconPng(32);
+  const p48 = renderIconPng(48);
+  const p64 = renderIconPng(64);
+  const p128 = renderIconPng(128);
+  const p256 = renderIconPng(256);
+  const p512 = renderIconPng(512);
+
+  fs.writeFileSync(path.join(desktopRes, 'logo.png'), p512);
+  fs.writeFileSync(path.join(desktopRes, 'logo_dark.png'), p512);
+  fs.writeFileSync(path.join(desktopRes, 'logo.svg'), LOGO_SVG, 'utf8');
+  fs.writeFileSync(
+    path.join(desktopRes, 'logo.ico'),
+    buildIco([
+      { size: 16, data: p16 },
+      { size: 32, data: p32 },
+      { size: 48, data: p48 },
+      { size: 64, data: p64 },
+      { size: 128, data: p128 },
+      { size: 256, data: p256 },
+    ]),
+  );
+  fs.writeFileSync(
+    path.join(desktopRes, 'logo.icns'),
+    buildIcns([
+      { type: 'ic07', data: p128 },
+      { type: 'ic08', data: p256 },
+      { type: 'ic09', data: p512 },
+    ]),
+  );
+  console.log('Generated 100% transparent Desktop icons (png/svg/ico/icns) in', desktopRes);
+}
+
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('generate-icons.mjs')) {
   generateIcons();
-  console.log('Generated Veloce extension icons in', ICONS_DIR);
+  generateDesktopIcons();
+  console.log('Generated transparent Veloce icons in', ICONS_DIR);
 }

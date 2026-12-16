@@ -13,16 +13,15 @@ export const VELOCE_LOGO_SVG = `<svg viewBox="0 0 108 108" width="26" height="26
       <stop offset="0%" stop-color="#A855F7"/><stop offset="45%" stop-color="#6366F1"/><stop offset="100%" stop-color="#3B82F6"/>
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="100" height="100" rx="24" fill="#091020" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
-  <g transform="translate(54 54) scale(1.26) translate(-54 -56)">
+  <g transform="translate(54 54) scale(1.66) translate(-54 -56.2)">
     <path d="M24.5,39.0 L41.5,45.2 L44.2,69.8 Z" fill="url(#vl_f1)"/>
     <path d="M24.5,39.0 L42.0,51.2 L54.0,63.2 L44.2,69.8 Z" fill="url(#vl_f2)"/>
     <path d="M83.5,39.0 L66.5,45.2 L63.8,69.8 Z" fill="url(#vl_f3)"/>
     <path d="M83.5,39.0 L64.8,52.6 L44.2,69.8 L54.0,77.6 L63.8,69.8 Z" fill="url(#vl_f4)"/>
-    <rect x="45.8" y="40.0" width="3.0" height="12.0" rx="1.5" fill="#E0F2FE" fill-opacity="0.65"/>
-    <rect x="50.3" y="34.7" width="3.0" height="21.6" rx="1.5" fill="#F0FDFA" fill-opacity="0.80"/>
-    <rect x="54.8" y="37.5" width="3.0" height="16.6" rx="1.5" fill="#CCFBF1" fill-opacity="0.72"/>
-    <rect x="59.3" y="41.0" width="3.0" height="9.9" rx="1.5" fill="#DDD6FE" fill-opacity="0.60"/>
+    <rect x="45.8" y="40.0" width="3.0" height="12.0" rx="1.5" fill="#E0F2FE" fill-opacity="0.82"/>
+    <rect x="50.3" y="34.7" width="3.0" height="21.6" rx="1.5" fill="#F0FDFA" fill-opacity="0.94"/>
+    <rect x="54.8" y="37.5" width="3.0" height="16.6" rx="1.5" fill="#CCFBF1" fill-opacity="0.90"/>
+    <rect x="59.3" y="41.0" width="3.0" height="9.9" rx="1.5" fill="#DDD6FE" fill-opacity="0.80"/>
   </g>
 </svg>`;
 

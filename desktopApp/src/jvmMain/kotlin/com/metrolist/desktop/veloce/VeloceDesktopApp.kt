@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,6 +87,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -150,6 +152,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
+import java.time.LocalTime
 
 private sealed interface DesktopVeloceRoute {
     data object Home : DesktopVeloceRoute
@@ -267,6 +270,22 @@ fun VeloceDesktopApp(
     LaunchedEffect(Unit) {
         if (HomeState.homePageData.sections.isEmpty()) HomeState.refresh()
         LibraryContentState.fetchLibraryData(force = false)
+    }
+
+    // Automatically fetch & sync lyrics whenever a track is playing and the Right Stage or Fullscreen Stage is visible.
+    // PlayerState gates auto-fetch on UiState.showLyricsDrawer, so keep it synchronized with Veloce's lyrics stages.
+    LaunchedEffect(currentTrack?.id, rightPaneOpen, showFullscreenStage, showVideoNow) {
+        val song = currentTrack ?: return@LaunchedEffect
+        val lyricsVisible = rightPaneOpen || showFullscreenStage
+        if (lyricsVisible) {
+            if (!UiState.showLyricsDrawer) {
+                UiState.showLyricsDrawer = true
+            }
+            if (LyricsState.currentLyricsSongId != song.id || (LyricsState.currentLyricsEntries.isEmpty() && !LyricsState.isLyricsLoading)) {
+                LyricsState.fetchLyrics(song)
+            }
+            LyricsState.syncLyricsOffsetForVideoMode()
+        }
     }
 
     val colorScheme = buildVeloceColorScheme(veloceThemeState)
@@ -431,6 +450,18 @@ fun VeloceDesktopApp(
                                         },
                                     )
                             }
+
+                            // Sleek right-edge sliver handle to reopen Now Playing stage when collapsed (1:1 Android Tablet)
+                            if (!rightPaneOpen && currentTrack != null && route != DesktopVeloceRoute.SettingsPage && route != DesktopVeloceRoute.GenreGlobe) {
+                                VeloceDesktopRightEdgeHandle(
+                                    accentColor = veloceThemeState.accentColor,
+                                    onClick = {
+                                        rightPaneOpen = true
+                                        settings.veloceTabletRightPaneOpen = true
+                                    },
+                                    modifier = Modifier.align(Alignment.CenterEnd),
+                                )
+                            }
                         }
 
                         // Right Vertical Full-Screen Stage Pane (with live FFmpeg Video + Lyrics + Queue)
@@ -481,7 +512,7 @@ fun VeloceDesktopApp(
                     }
                 }
 
-                // Full-Screen Ambient Stage Overlay (9 Scenes + Karaoke + Video + Vinyl/Cassette)
+                // Full-Screen Ambient Stage Overlay (9 Scenes + Split/Clean + Karaoke + Video + Vinyl/Cassette)
                 if (showFullscreenStage && currentTrack != null) {
                     VeloceDesktopFullscreenStage(
                         song = currentTrack,
@@ -489,6 +520,8 @@ fun VeloceDesktopApp(
                         positionMs = positionMs,
                         durationMs = durationMs,
                         progress = progress,
+                        queue = queueItems,
+                        currentIndex = currentIndex,
                         onToggleWindowFullscreen = onToggleWindowFullscreen,
                         onClose = { showFullscreenStage = false },
                     )
@@ -553,18 +586,12 @@ private fun VeloceDesktopSidebar(
                 ),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        // Animated Sidebar Toggle Button
+        // Animated Sidebar Toggle Button (1:1 Android Tablet — sleek expand/collapse button only, no oversized banner)
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = if (collapsed) 0.dp else 4.dp, vertical = 2.dp),
-            horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.SpaceBetween,
+            horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!collapsed) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VeloceDesktopBrandLogo(size = 26.dp)
-                    Text("Veloce", fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color.White)
-                }
-            }
             Box(
                 modifier =
                     Modifier
@@ -598,12 +625,32 @@ private fun VeloceDesktopSidebar(
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = Color.White.copy(alpha = 0.10f))
 
-        // Scrollable Playlists
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (!collapsed) {
-                Text(stringResource(Res.string.veloce_tablet_pinned_playlists), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = themeState.secondaryTextColor, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+        // Scrollable Liked Songs + Pinned Playlists (1:1 Android Tablet)
+        val likedTitle = stringResource(Res.string.veloce_liked_songs)
+        val likedSelected = route is DesktopVeloceRoute.Playlist && route.id == "LM"
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (likedSelected) themeState.accentColor.copy(alpha = 0.22f) else Color.Transparent)
+                        .clickable { onOpenPlaylist("LM", likedTitle) }
+                        .padding(horizontal = if (collapsed) 4.dp else 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(30.dp).clip(RoundedCornerShape(7.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(VeloceDesktopIcons.HeartFilled, contentDescription = likedTitle, tint = if (likedSelected) themeState.accentColor else Color.White.copy(alpha = 0.88f), modifier = Modifier.size(19.dp))
+                }
+                if (!collapsed) {
+                    Text(likedTitle, style = MaterialTheme.typography.bodySmall, color = if (likedSelected) Color.White else Color.White.copy(alpha = 0.88f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                }
             }
-            LibraryContentState.userPlaylists.take(12).forEach { pl ->
+            LibraryContentState.userPlaylists.filterNot { it.id == "LM" || it.id == "VLLM" }.take(12).forEach { pl ->
                 val selected = route is DesktopVeloceRoute.Playlist && route.id == pl.id
                 Row(
                     modifier =
@@ -690,22 +737,61 @@ private fun VeloceDesktopHomePane(
 ) {
     val themeState = LocalVeloceThemeState.current
     val homeData = HomeState.homePageData
+    val uiState = HomeState.uiState
     val isLoading = HomeState.isHomeLoading
     val cardRadius = themeState.cornerStyle.cardDp.dp
 
+    val greetingText =
+        when (remember { LocalTime.now().hour }) {
+            in 5..11 -> stringResource(Res.string.veloce_greeting_morning)
+            in 12..16 -> stringResource(Res.string.veloce_greeting_afternoon)
+            in 17..21 -> stringResource(Res.string.veloce_greeting_evening)
+            else -> stringResource(Res.string.veloce_greeting_night)
+        }
+
+    // Build Speed Dial pool (1:1 Android Tablet 2-row x 5-col paged grid, strictly excluding library/local items)
+    val speedDialItems =
+        remember(uiState.speedDialItems, homeData.sections, HomeState.selectedChip) {
+            if (HomeState.selectedChip != null) {
+                emptyList()
+            } else {
+                val primary = uiState.speedDialItems
+                val fallback =
+                    if (primary.size >= 10) {
+                        emptyList()
+                    } else {
+                        homeData.sections.flatMap { it.items }.distinctBy { it.id }
+                    }
+                (primary + fallback).distinctBy { it.id }.take(30)
+            }
+        }
+    val speedDialPages = remember(speedDialItems) { speedDialItems.chunked(10).take(3) }
+    var speedDialPage by remember(speedDialPages.size) { mutableIntStateOf(0) }
+    val safeSpeedDialPage = speedDialPage.coerceIn(0, (speedDialPages.size - 1).coerceAtLeast(0))
+
+    fun openItem(item: YTItem) {
+        when (item) {
+            is SongItem -> PlayerState.playTrack(item)
+            is AlbumItem -> onOpenAlbum(item.id, item.title)
+            is PlaylistItem -> onOpenPlaylist(item.id, item.title)
+            is ArtistItem -> onOpenArtist(item.id, item.title)
+            else -> Unit
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        // Header + Profile Avatar + Mood Chips
+        // Header (Time-of-day Greeting + Circular Profile Avatar) + Pill Mood Filter Chips (1:1 Android Tablet)
         item(key = "d_home_hdr") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(Res.string.veloce_nav_home), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Color.White)
+                    Text(greetingText, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Color.White)
                     val avatar = AuthState.profilePicUrl ?: Settings.shared.accountThumbnail
                     Box(
-                        modifier = Modifier.size(36.dp).clip(CircleShape).background(themeState.accentColor.copy(alpha = 0.22f)).border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape).clickable { onOpenLogin() },
+                        modifier = Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape).clickable { onOpenLogin() },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (avatar.isNotBlank()) {
@@ -717,9 +803,101 @@ private fun VeloceDesktopHomePane(
                 }
                 if (homeData.chips.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item(key = "chip_all") {
+                            val allSelected = HomeState.selectedChip == null
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(if (allSelected) themeState.accentColor else Color.White.copy(alpha = 0.08f))
+                                        .border(1.dp, if (allSelected) Color.Transparent else Color.White.copy(alpha = 0.10f), CircleShape)
+                                        .clickable { if (!allSelected) HomeState.toggleChip(null) }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.veloce_all),
+                                    color = if (allSelected) themeState.onAccentColor else Color.White.copy(alpha = 0.90f),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
                         items(homeData.chips, key = { it.title }) { chip ->
                             val selected = HomeState.selectedChip?.title == chip.title
-                            FilterChip(selected = selected, onClick = { HomeState.toggleChip(if (selected) null else chip) }, label = { Text(chip.title) })
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(if (selected) themeState.accentColor else Color.White.copy(alpha = 0.08f))
+                                        .border(1.dp, if (selected) Color.Transparent else Color.White.copy(alpha = 0.10f), CircleShape)
+                                        .clickable { HomeState.toggleChip(if (selected) null else chip) }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = chip.title,
+                                    color = if (selected) themeState.onAccentColor else Color.White.copy(alpha = 0.90f),
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Speed Dial 2-row x 5-column Paged Grid (1:1 Android Tablet)
+        if (speedDialPages.isNotEmpty()) {
+            item(key = "d_home_speed_dial") {
+                val pageItems = speedDialPages[safeSpeedDialPage]
+                val row1 = pageItems.take(5)
+                val row2 = pageItems.drop(5).take(5)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(Res.string.veloce_speed_dial_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf(row1, row2).filter { it.isNotEmpty() }.forEach { rowItems ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                for (col in 0 until 5) {
+                                    val item = rowItems.getOrNull(col)
+                                    if (item != null) {
+                                        DesktopSpeedDialTile(
+                                            item = item,
+                                            cardRadius = cardRadius,
+                                            onClick = { openItem(item) },
+                                            onOpenArtist = onOpenArtist,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    } else {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (speedDialPages.size > 1) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            speedDialPages.indices.forEach { pageIdx ->
+                                val active = pageIdx == safeSpeedDialPage
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .padding(horizontal = 3.dp)
+                                            .width(if (active) 20.dp else 6.dp)
+                                            .height(6.dp)
+                                            .clip(CircleShape)
+                                            .background(if (active) themeState.accentColor else Color.White.copy(alpha = 0.28f))
+                                            .clickable { speedDialPage = pageIdx },
+                                )
+                            }
                         }
                     }
                 }
@@ -736,25 +914,77 @@ private fun VeloceDesktopHomePane(
 
         // Personalized YouTube Music API Discovery Sections (library/local sections already excluded by HomeState.forDesktopDiscovery)
         items(homeData.sections, key = { it.title }) { section ->
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(section.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(section.items, key = { "${section.title}_${it.id}_${it.title}" }) { item ->
-                        DesktopMediaCard(
-                            item = item,
-                            cardRadius = cardRadius,
-                            themeState = themeState,
-                            onClick = {
-                                when (item) {
-                                    is SongItem -> PlayerState.playTrack(item)
-                                    is AlbumItem -> onOpenAlbum(item.id, item.title)
-                                    is PlaylistItem -> onOpenPlaylist(item.id, item.title)
-                                    is ArtistItem -> onOpenArtist(item.id, item.title)
-                                    else -> Unit
+            val sectionSongs = remember(section.items) { section.items.filterIsInstance<SongItem>() }
+            val isSongShelf = sectionSongs.size >= 4 && sectionSongs.size >= (section.items.size * 2 / 3)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(section.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                    if (sectionSongs.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                        .clickable {
+                                            val shuffled = sectionSongs.shuffled()
+                                            PlayerState.playTrack(shuffled.first(), list = shuffled, startIndex = 0)
+                                        },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(VeloceDesktopIcons.Shuffle, contentDescription = stringResource(Res.string.shuffle), tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
+                            }
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                        .clickable { PlayerState.playSongRadio(sectionSongs.first()) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(VeloceDesktopIcons.Radio, contentDescription = stringResource(Res.string.start_radio), tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+
+                if (isSongShelf) {
+                    // 2-column compact song rows matching Android Tablet "Yeniden dinle" shelf
+                    val rows = remember(sectionSongs) { sectionSongs.take(10).chunked(2) }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rows.forEach { pair ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                pair.forEach { song ->
+                                    val idx = sectionSongs.indexOf(song).coerceAtLeast(0)
+                                    DesktopHomeCompactSongRow(
+                                        song = song,
+                                        themeState = themeState,
+                                        onClick = { PlayerState.playTrack(song, list = sectionSongs, startIndex = idx) },
+                                        onOpenArtist = onOpenArtist,
+                                        modifier = Modifier.weight(1f),
+                                    )
                                 }
-                            },
-                            onOpenArtist = onOpenArtist,
-                        )
+                                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(section.items, key = { "${section.title}_${it.id}_${it.title}" }) { item ->
+                            DesktopMediaCard(
+                                item = item,
+                                cardRadius = cardRadius,
+                                themeState = themeState,
+                                onClick = { openItem(item) },
+                                onOpenArtist = onOpenArtist,
+                            )
+                        }
                     }
                 }
             }
@@ -767,6 +997,137 @@ private fun VeloceDesktopHomePane(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DesktopSpeedDialTile(
+    item: YTItem,
+    cardRadius: androidx.compose.ui.unit.Dp,
+    onClick: () -> Unit,
+    onOpenArtist: (String, String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    val thumb = if (item is SongItem) item.displayThumbnailUrl else item.thumbnail
+    val badgeLabel =
+        when (item) {
+            is AlbumItem -> stringResource(Res.string.album)
+            is PlaylistItem -> stringResource(Res.string.playlist)
+            else -> null
+        }
+
+    Box(modifier = modifier) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(cardRadius))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .onPointerEvent(PointerEventType.Press) { ev ->
+                        if (ev.buttons.isSecondaryPressed && item is SongItem) showMenu = true
+                    }.clickable(onClick = onClick),
+        ) {
+            AsyncImage(
+                model = thumb,
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Transparent,
+                                0.55f to Color.Transparent,
+                                1.0f to Color.Black.copy(alpha = 0.80f),
+                            ),
+                        ),
+            )
+            if (badgeLabel != null) {
+                Box(
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.Black.copy(alpha = 0.62f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(badgeLabel, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.92f), maxLines = 1)
+                }
+            }
+            Text(
+                text = item.title,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp, vertical = 7.dp),
+            )
+        }
+        if (item is SongItem) {
+            DesktopSongContextMenu(song = item, expanded = showMenu, onDismiss = { showMenu = false }, onOpenArtist = onOpenArtist)
+        }
+    }
+}
+
+@Composable
+private fun DesktopHomeCompactSongRow(
+    song: SongItem,
+    themeState: VeloceThemeState,
+    onClick: () -> Unit,
+    onOpenArtist: (String, String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    val artists = song.artists.joinToString(", ") { it.name }
+    val durText = song.duration?.let { formatTimeMs(it * 1000L) }
+    val subtitle = if (!durText.isNullOrBlank()) "$artists • $durText" else artists
+    val active = PlayerState.currentTrack?.id == song.id
+
+    Box(modifier = modifier) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (active) themeState.accentColor.copy(alpha = 0.14f) else Color.Transparent)
+                    .onPointerEvent(PointerEventType.Press) { ev ->
+                        if (ev.buttons.isSecondaryPressed) showMenu = true
+                    }.clickable(onClick = onClick)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AsyncImage(
+                model = song.displayThumbnailUrl,
+                contentDescription = song.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f)),
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = song.title,
+                    color = if (active) themeState.accentColor else Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(subtitle, color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            IconButton(onClick = { showMenu = true }, modifier = Modifier.size(30.dp)) {
+                Icon(VeloceDesktopIcons.MoreVert, contentDescription = null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(16.dp))
+            }
+        }
+        DesktopSongContextMenu(song = song, expanded = showMenu, onDismiss = { showMenu = false }, onOpenArtist = onOpenArtist)
     }
 }
 
@@ -1183,6 +1544,33 @@ private fun VeloceDesktopStatsPane() {
 }
 
 @Composable
+private fun VeloceDesktopRightEdgeHandle(
+    accentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .padding(end = 2.dp)
+                .width(20.dp)
+                .height(64.dp)
+                .clip(RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
+                .background(Color.Black.copy(alpha = 0.48f))
+                .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
+                .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = VeloceDesktopIcons.Back,
+            contentDescription = stringResource(Res.string.veloce_tablet_now_playing),
+            tint = Color.White.copy(alpha = 0.9f),
+            modifier = Modifier.size(14.dp),
+        )
+    }
+}
+
+@Composable
 private fun VeloceDesktopRightPane(
     song: SongItem,
     isPlaying: Boolean,
@@ -1196,6 +1584,7 @@ private fun VeloceDesktopRightPane(
 ) {
     val settings = Settings.shared
     val themeState = LocalVeloceThemeState.current
+    val liked = SongLikeState.isLikedAsState(song.id)
     var activeTab by remember { mutableIntStateOf(1) } // 1 = Lyrics, 0 = Queue
     val visualScene = settings.veloceFullscreenVisualScene
     val showVideo = (PlayerState.isVideoActive || UiState.showVideoViewer) && !settings.veloceDataSaverDisableVideo
@@ -1209,7 +1598,7 @@ private fun VeloceDesktopRightPane(
             Modifier
                 .fillMaxHeight()
                 .padding(start = 6.dp, top = 10.dp, bottom = 10.dp, end = 10.dp)
-                .width(356.dp)
+                .width(366.dp)
                 .onGloballyPositioned { onGlassBoundsChanged(it.boundsInRoot()) }
                 .clip(RoundedCornerShape(panelCorner))
                 .veloceSurface(shape = RoundedCornerShape(panelCorner), elevated = true, state = themeState),
@@ -1222,11 +1611,12 @@ private fun VeloceDesktopRightPane(
             modifier = Modifier.fillMaxSize(),
         )
         Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Top bar: Song | Video switch + Fullscreen + Close
+            // Top bar: Song | Video pill switch + Fullscreen + Collapse '>' chevron (1:1 Android Tablet)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.36f)).padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.40f)).padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier =
@@ -1234,36 +1624,49 @@ private fun VeloceDesktopRightPane(
                                 .clip(CircleShape)
                                 .background(if (!showVideo) themeState.accentColor else Color.Transparent)
                                 .clickable { if (UiState.showVideoViewer) PlayerState.closeVideoViewer() }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                .padding(horizontal = 11.dp, vertical = 5.dp),
                     ) {
-                        Text(stringResource(Res.string.veloce_mode_song), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (!showVideo) themeState.onAccentColor else Color.White.copy(alpha = 0.78f))
+                        Text(stringResource(Res.string.veloce_mode_song), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (!showVideo) themeState.onAccentColor else Color.White.copy(alpha = 0.80f))
                     }
-                    Box(
+                    Row(
                         modifier =
                             Modifier
                                 .clip(CircleShape)
                                 .background(if (showVideo) themeState.accentColor else Color.Transparent)
                                 .clickable { PlayerState.requestVideoMode() }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                .padding(horizontal = 11.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Text(stringResource(Res.string.veloce_mode_video), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (showVideo) themeState.onAccentColor else Color.White.copy(alpha = 0.78f))
+                        Icon(VeloceDesktopIcons.Video, contentDescription = null, tint = if (showVideo) themeState.onAccentColor else Color.White.copy(alpha = 0.80f), modifier = Modifier.size(13.dp))
+                        Text(stringResource(Res.string.veloce_mode_video), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (showVideo) themeState.onAccentColor else Color.White.copy(alpha = 0.80f))
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = onOpenFullscreen, modifier = Modifier.size(30.dp)) {
-                        Icon(VeloceDesktopIcons.Fullscreen, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onOpenFullscreen, modifier = Modifier.size(32.dp)) {
+                        Icon(VeloceDesktopIcons.Fullscreen, contentDescription = null, tint = Color.White.copy(alpha = 0.90f), modifier = Modifier.size(17.dp))
                     }
-                    IconButton(onClick = onClose, modifier = Modifier.size(30.dp)) {
-                        Icon(VeloceDesktopIcons.Close, contentDescription = null, tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.size(16.dp))
+                    IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+                        Icon(VeloceDesktopIcons.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.84f), modifier = Modifier.size(18.dp))
                     }
                 }
             }
 
-            // Live Media Visual (FFmpeg Video OR Vinyl Turntable OR Brightened Retro Cassette OR Album Cover)
-            Box(modifier = Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) {
+            // Live Media Visual (16:9 FFmpeg Video OR Vinyl Turntable OR Brightened Retro Cassette OR Album Cover)
+            Box(
+                modifier = Modifier.fillMaxWidth().height(194.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 when {
                     showVideo -> {
-                        Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(cardCorner)).background(Color.Black)) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(cardCorner))
+                                    .background(Color.Black)
+                                    .clickable(onClick = onOpenFullscreen),
+                        ) {
                             VideoRenderer(modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         }
                     }
@@ -1271,7 +1674,7 @@ private fun VeloceDesktopRightPane(
                         VeloceDesktopVinylTurntable(
                             artworkUrl = song.displayThumbnailUrl,
                             title = song.title,
-                            size = 184.dp,
+                            size = 186.dp,
                             isPlaying = isPlaying,
                             rotationAngle = spinAngle,
                             accentColor = themeState.accentColor,
@@ -1286,8 +1689,8 @@ private fun VeloceDesktopRightPane(
                         VeloceDesktopRetroCassette(
                             artworkUrl = song.displayThumbnailUrl,
                             title = song.title,
-                            width = 264.dp,
-                            height = 166.dp,
+                            width = 272.dp,
+                            height = 170.dp,
                             isPlaying = isPlaying,
                             rotationAngle = spinAngle,
                             accentColor = themeState.accentColor,
@@ -1298,19 +1701,41 @@ private fun VeloceDesktopRightPane(
                             model = song.displayThumbnailUrl,
                             contentDescription = song.title,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(184.dp).clip(RoundedCornerShape(cardCorner)).background(Color.White.copy(alpha = 0.08f)),
+                            modifier =
+                                Modifier
+                                    .size(188.dp)
+                                    .clip(RoundedCornerShape(cardCorner))
+                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .clickable(onClick = onOpenFullscreen),
                         )
                     }
                 }
             }
 
-            // Track Info
-            Column {
-                Text(song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(song.artists.joinToString(", ") { it.name }, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Track Info + Right-Aligned Heart/Like Button (1:1 Android Tablet)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.artists.joinToString(", ") { it.name }, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { PlayerState.toggleLike(song) }, modifier = Modifier.size(36.dp)) {
+                    val likeIcon =
+                        if (settings.velocePlayerLikeStyle == VelocePlayerLikeStyle.YTMUSIC_PILLS) {
+                            VeloceDesktopIcons.ThumbUpFilled
+                        } else if (liked) {
+                            VeloceDesktopIcons.HeartFilled
+                        } else {
+                            VeloceDesktopIcons.Heart
+                        }
+                    Icon(likeIcon, contentDescription = null, tint = if (liked) themeState.accentColor else Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+                }
             }
 
-            // Lyrics | Queue Switch
+            // Lyrics | Queue Pill Switch (1:1 Android Tablet)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(1 to stringResource(Res.string.veloce_tab_lyrics), 0 to stringResource(Res.string.veloce_tab_queue)).forEach { (idx, label) ->
                     val sel = activeTab == idx
@@ -1319,19 +1744,26 @@ private fun VeloceDesktopRightPane(
                             Modifier
                                 .weight(1f)
                                 .clip(CircleShape)
-                                .background(if (sel) themeState.accentColor.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.24f))
-                                .border(1.dp, if (sel) themeState.accentColor.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f), CircleShape)
+                                .background(if (sel) themeState.accentColor.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.26f))
+                                .border(1.dp, if (sel) themeState.accentColor.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.14f), CircleShape)
                                 .clickable { activeTab = idx }
-                                .padding(vertical = 7.dp),
+                                .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sel) Color.White else Color.White.copy(alpha = 0.78f))
                     }
                 }
             }
 
-            // Tab Body (Lyrics or Queue)
-            Box(modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.18f))) {
+            // Tab Body (Lyrics with MV badge or Queue)
+            Box(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.Black.copy(alpha = 0.22f)),
+            ) {
                 if (activeTab == 1) {
                     VeloceDesktopLyricsView(
                         entries = LyricsState.currentLyricsEntries,
@@ -1341,6 +1773,23 @@ private fun VeloceDesktopRightPane(
                         themeState = themeState,
                         onSeekTo = { PlayerState.seekToPosition(it) },
                     )
+                    if (showVideo || LyricsState.mvLyricsRetimed) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(10.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.45f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(VeloceDesktopIcons.Video, contentDescription = null, tint = themeState.accentColor, modifier = Modifier.size(11.dp))
+                            Text("MV", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.90f))
+                        }
+                    }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         itemsIndexed(queue, key = { idx, item -> "dq_${idx}_${item.id}" }) { idx, item ->
@@ -1393,22 +1842,24 @@ private fun VeloceDesktopBottomBar(
             Modifier
                 .fillMaxWidth()
                 .padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
-                .height(82.dp)
+                .height(86.dp)
                 .onGloballyPositioned { onGlassBoundsChanged(it.boundsInRoot()) }
                 .veloceSurface(shape = RoundedCornerShape(panelCorner), elevated = true, state = themeState)
+                .clip(RoundedCornerShape(panelCorner))
+                .clickable(onClick = onOpenFullscreen)
                 .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Left: Track Info + Like Style
-        Row(modifier = Modifier.width(270.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Left: Track Info + Like Style (1:1 Android Tablet)
+        Row(modifier = Modifier.width(276.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AsyncImage(
                 model = song.displayThumbnailUrl,
                 contentDescription = song.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpenFullscreen),
+                modifier = Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.08f)).clickable(onClick = onOpenFullscreen),
             )
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(song.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val firstArtist = song.artists.firstOrNull()
                 Text(
@@ -1432,40 +1883,40 @@ private fun VeloceDesktopBottomBar(
                     } else {
                         VeloceDesktopIcons.Heart
                     }
-                Icon(icon, contentDescription = null, tint = if (liked) themeState.accentColor else Color.White.copy(alpha = 0.75f), modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = if (liked) themeState.accentColor else Color.White.copy(alpha = 0.80f), modifier = Modifier.size(20.dp))
             }
         }
 
-        // Center: Transport Controls + Veloce SeekBar
+        // Center: Transport Controls (Solid White Circle Play FAB) + Clean SeekBar (shimmerEnabled = false, 1:1 Android Tablet)
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 IconButton(onClick = { PlayerState.toggleShuffle() }, modifier = Modifier.size(30.dp)) {
-                    Icon(VeloceDesktopIcons.Shuffle, contentDescription = null, tint = if (PlayerState.shuffleEnabled) themeState.accentColor else Color.White.copy(alpha = 0.65f), modifier = Modifier.size(16.dp))
+                    Icon(VeloceDesktopIcons.Shuffle, contentDescription = null, tint = if (PlayerState.shuffleEnabled) themeState.accentColor else Color.White.copy(alpha = 0.72f), modifier = Modifier.size(16.dp))
                 }
                 IconButton(onClick = { PlayerState.skipPrevious() }, modifier = Modifier.size(32.dp)) {
                     Icon(VeloceDesktopIcons.SkipPrevious, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
                 Box(
-                    modifier = Modifier.size(38.dp).clip(CircleShape).background(themeState.accentColor).clickable { PlayerState.togglePlay() },
+                    modifier = Modifier.size(40.dp).clip(CircleShape).background(Color.White).clickable { PlayerState.togglePlay() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(if (isPlaying) VeloceDesktopIcons.Pause else VeloceDesktopIcons.Play, contentDescription = null, tint = themeState.onAccentColor, modifier = Modifier.size(20.dp))
+                    Icon(if (isPlaying) VeloceDesktopIcons.Pause else VeloceDesktopIcons.Play, contentDescription = null, tint = Color(0xFF0A0D12), modifier = Modifier.size(21.dp))
                 }
                 IconButton(onClick = { PlayerState.skipNext() }, modifier = Modifier.size(32.dp)) {
                     Icon(VeloceDesktopIcons.SkipNext, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { PlayerState.cycleRepeatMode() }, modifier = Modifier.size(30.dp)) {
-                    Icon(VeloceDesktopIcons.Repeat, contentDescription = null, tint = if (PlayerState.repeatMode != RepeatMode.OFF) themeState.accentColor else Color.White.copy(alpha = 0.65f), modifier = Modifier.size(16.dp))
+                    Icon(VeloceDesktopIcons.Repeat, contentDescription = null, tint = if (PlayerState.repeatMode != RepeatMode.OFF) themeState.accentColor else Color.White.copy(alpha = 0.72f), modifier = Modifier.size(16.dp))
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(formatTimeMs(positionMs), fontSize = 11.sp, color = Color.White.copy(alpha = 0.68f))
                 VeloceDesktopSeekBar(
                     progress = progress,
                     accentColor = themeState.accentColor,
                     seekBarStyle = settings.veloceSeekBarStyle,
                     gradientMode = settings.veloceSeekBarGradientMode,
-                    shimmerEnabled = settings.veloceSeekBarShimmer,
+                    shimmerEnabled = false,
                     onSeek = { PlayerState.seekTo(it) },
                     modifier = Modifier.weight(1f),
                 )
@@ -1473,19 +1924,35 @@ private fun VeloceDesktopBottomBar(
             }
         }
 
-        // Right: Volume + Right Stage Toggle + Fullscreen
-        Row(modifier = Modifier.width(240.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(VeloceDesktopIcons.Volume, contentDescription = null, tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.size(18.dp))
+        // Right: Volume + Circular Lyrics/Right-Pane Toggle + Circular Fullscreen (1:1 Android Tablet)
+        Row(modifier = Modifier.width(236.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(VeloceDesktopIcons.Volume, contentDescription = null, tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.size(17.dp))
             Slider(
                 value = PlayerState.volume.coerceIn(0f, 1f),
                 onValueChange = { PlayerState.setVolumeLevel(it) },
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = onToggleRightPane, modifier = Modifier.size(32.dp)) {
-                Icon(VeloceDesktopIcons.Queue, contentDescription = null, tint = if (rightPaneOpen) themeState.accentColor else Color.White.copy(alpha = 0.78f), modifier = Modifier.size(18.dp))
+            Box(
+                modifier =
+                    Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(if (rightPaneOpen) themeState.accentColor.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.08f))
+                        .clickable(onClick = onToggleRightPane),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(VeloceDesktopIcons.Lyrics, contentDescription = null, tint = if (rightPaneOpen) themeState.accentColor else Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
             }
-            IconButton(onClick = onOpenFullscreen, modifier = Modifier.size(32.dp)) {
-                Icon(VeloceDesktopIcons.Fullscreen, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+            Box(
+                modifier =
+                    Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .clickable(onClick = onOpenFullscreen),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(VeloceDesktopIcons.Fullscreen, contentDescription = null, tint = Color.White.copy(alpha = 0.90f), modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -1498,44 +1965,348 @@ private fun VeloceDesktopFullscreenStage(
     positionMs: Long,
     durationMs: Long,
     progress: Float,
+    queue: List<SongItem>,
+    currentIndex: Int,
     onToggleWindowFullscreen: () -> Unit,
     onClose: () -> Unit,
 ) {
     val settings = Settings.shared
     val themeState = LocalVeloceThemeState.current
+    val liked = SongLikeState.isLikedAsState(song.id)
     val scene = settings.veloceFullscreenVisualScene
     val showVideo = (PlayerState.isVideoActive || UiState.showVideoViewer) && !settings.veloceDataSaverDisableVideo
+    var splitMode by remember { mutableStateOf(true) } // true = Bölünmüş (Split), false = Sade (Focus/Clean)
+    var stageTab by remember { mutableIntStateOf(1) } // 1 = Lyrics, 0 = Queue
     val spinInf = rememberInfiniteTransition(label = "dFsSpin")
     val spinAngle by spinInf.animateFloat(0f, 360f, infiniteRepeatable(tween(14_000, easing = LinearEasing), AnimRepeatMode.Restart), label = "dFsAngle")
+    val panelCorner = themeState.cornerStyle.panelDp.dp
+    val cardCorner = themeState.cornerStyle.cardDp.dp
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        VeloceDesktopVisualSceneBackdrop(scene = scene, artworkUrl = song.displayThumbnailUrl, isPlaying = isPlaying, themeState = themeState, modifier = Modifier.fillMaxSize())
-        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top)).padding(horizontal = 28.dp, vertical = 18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            // Top Controls
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { if (UiState.showVideoViewer) PlayerState.closeVideoViewer() else PlayerState.requestVideoMode() }, shape = CircleShape) {
-                        Text(stringResource(if (showVideo) Res.string.veloce_mode_song else Res.string.veloce_mode_video), color = Color.White)
+        VeloceDesktopVisualSceneBackdrop(
+            scene = scene,
+            artworkUrl = song.displayThumbnailUrl,
+            isPlaying = isPlaying,
+            themeState = themeState,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top))
+                    .padding(horizontal = 28.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Top Bar: Down Chevron left | Centered Song/Video pill | Right Split/Focus pill + Radio + Fullscreen (1:1 Android Tablet)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                IconButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterStart)) {
+                    Icon(VeloceDesktopIcons.ChevronDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+
+                // Centered Song | Video switch
+                Row(
+                    modifier = Modifier.align(Alignment.Center).clip(CircleShape).background(Color.Black.copy(alpha = 0.42f)).padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .clip(CircleShape)
+                                .background(if (!showVideo) themeState.accentColor else Color.Transparent)
+                                .clickable { if (UiState.showVideoViewer) PlayerState.closeVideoViewer() }
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
+                        Text(stringResource(Res.string.veloce_mode_song), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (!showVideo) themeState.onAccentColor else Color.White.copy(alpha = 0.80f))
                     }
-                    OutlinedButton(onClick = onToggleWindowFullscreen, shape = CircleShape) {
-                        Icon(VeloceDesktopIcons.Fullscreen, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Row(
+                        modifier =
+                            Modifier
+                                .clip(CircleShape)
+                                .background(if (showVideo) themeState.accentColor else Color.Transparent)
+                                .clickable { PlayerState.requestVideoMode() }
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(VeloceDesktopIcons.Video, contentDescription = null, tint = if (showVideo) themeState.onAccentColor else Color.White.copy(alpha = 0.80f), modifier = Modifier.size(13.dp))
+                        Text(stringResource(Res.string.veloce_mode_video), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (showVideo) themeState.onAccentColor else Color.White.copy(alpha = 0.80f))
                     }
                 }
-                IconButton(onClick = onClose) {
-                    Icon(VeloceDesktopIcons.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+
+                // Right Controls: Split | Clean pill + Radio + Window Fullscreen
+                Row(
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.42f)).padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(if (splitMode) themeState.accentColor.copy(alpha = 0.28f) else Color.Transparent)
+                                    .clickable { splitMode = true }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(stringResource(Res.string.veloce_tablet_split_mode), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (splitMode) themeState.accentColor else Color.White.copy(alpha = 0.78f))
+                        }
+                        Box(
+                            modifier =
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(if (!splitMode) themeState.accentColor.copy(alpha = 0.28f) else Color.Transparent)
+                                    .clickable { splitMode = false }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(stringResource(Res.string.veloce_tablet_focus_mode), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (!splitMode) themeState.accentColor else Color.White.copy(alpha = 0.78f))
+                        }
+                    }
+                    IconButton(onClick = { PlayerState.playSongRadio(song) }, modifier = Modifier.size(36.dp)) {
+                        Icon(VeloceDesktopIcons.Radio, contentDescription = stringResource(Res.string.start_radio), tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = onToggleWindowFullscreen, modifier = Modifier.size(36.dp)) {
+                        Icon(VeloceDesktopIcons.Fullscreen, contentDescription = null, tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.size(18.dp))
+                    }
                 }
             }
 
-            // Center Stage: Left Cover/Video/Vinyl/Cassette + Right Synced Karaoke
-            Row(modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-                Box(modifier = Modifier.weight(0.45f), contentAlignment = Alignment.Center) {
+            // Stage Content: Split Mode (Left Player Column + Right Lyrics/Queue Card) OR Clean Mode (Centered)
+            if (splitMode) {
+                Row(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Left Column (0.46f): Large Media + Title/Artist/Heart + SeekBar + Timestamps + Transport with White Play FAB
+                    Column(
+                        modifier = Modifier.weight(0.46f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false), contentAlignment = Alignment.Center) {
+                            when {
+                                showVideo ->
+                                    Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(cardCorner)).background(Color.Black)) {
+                                        VideoRenderer(Modifier.fillMaxSize(), ContentScale.Fit)
+                                    }
+                                scene == VeloceFullscreenVisualScene.VINYL_TURNTABLE ->
+                                    VeloceDesktopVinylTurntable(
+                                        artworkUrl = song.displayThumbnailUrl,
+                                        title = song.title,
+                                        size = 310.dp,
+                                        isPlaying = isPlaying,
+                                        rotationAngle = spinAngle,
+                                        accentColor = themeState.accentColor,
+                                        currentPositionMs = positionMs,
+                                        durationMs = durationMs,
+                                        onPauseForScratch = { if (PlayerState.isPlaying) PlayerState.togglePlay() },
+                                        onResumeFromScratch = { if (!PlayerState.isPlaying) PlayerState.togglePlay() },
+                                        onScrubPosition = { PlayerState.seekToPosition(it) },
+                                    )
+                                scene == VeloceFullscreenVisualScene.RETRO_CASSETTE ->
+                                    VeloceDesktopRetroCassette(
+                                        artworkUrl = song.displayThumbnailUrl,
+                                        title = song.title,
+                                        width = 370.dp,
+                                        height = 232.dp,
+                                        isPlaying = isPlaying,
+                                        rotationAngle = spinAngle,
+                                        accentColor = themeState.accentColor,
+                                    )
+                                else ->
+                                    AsyncImage(
+                                        model = song.displayThumbnailUrl,
+                                        contentDescription = song.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(310.dp).shadow(24.dp, RoundedCornerShape(cardCorner)).clip(RoundedCornerShape(cardCorner)),
+                                    )
+                            }
+                        }
+
+                        Spacer(Modifier.height(22.dp))
+
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(song.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(song.artists.joinToString(", ") { it.name }, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            IconButton(onClick = { PlayerState.toggleLike(song) }) {
+                                val likeIcon =
+                                    if (settings.velocePlayerLikeStyle == VelocePlayerLikeStyle.YTMUSIC_PILLS) {
+                                        VeloceDesktopIcons.ThumbUpFilled
+                                    } else if (liked) {
+                                        VeloceDesktopIcons.HeartFilled
+                                    } else {
+                                        VeloceDesktopIcons.Heart
+                                    }
+                                Icon(likeIcon, contentDescription = null, tint = if (liked) themeState.accentColor else Color.White.copy(alpha = 0.88f), modifier = Modifier.size(22.dp))
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        VeloceDesktopSeekBar(
+                            progress = progress,
+                            accentColor = themeState.accentColor,
+                            seekBarStyle = settings.veloceSeekBarStyle,
+                            gradientMode = settings.veloceSeekBarGradientMode,
+                            shimmerEnabled = settings.veloceSeekBarShimmer,
+                            onSeek = { PlayerState.seekTo(it) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(formatTimeMs(positionMs), fontSize = 12.sp, color = Color.White.copy(alpha = 0.70f))
+                            Text(formatTimeMs(durationMs), fontSize = 12.sp, color = Color.White.copy(alpha = 0.70f))
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(onClick = { PlayerState.toggleShuffle() }) {
+                                Icon(VeloceDesktopIcons.Shuffle, contentDescription = null, tint = if (PlayerState.shuffleEnabled) themeState.accentColor else Color.White.copy(alpha = 0.78f), modifier = Modifier.size(20.dp))
+                            }
+                            IconButton(onClick = { PlayerState.skipPrevious() }) {
+                                Icon(VeloceDesktopIcons.SkipPrevious, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                            }
+                            Box(
+                                modifier = Modifier.size(58.dp).clip(CircleShape).background(Color.White).clickable { PlayerState.togglePlay() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(if (isPlaying) VeloceDesktopIcons.Pause else VeloceDesktopIcons.Play, contentDescription = null, tint = Color(0xFF0A0D12), modifier = Modifier.size(28.dp))
+                            }
+                            IconButton(onClick = { PlayerState.skipNext() }) {
+                                Icon(VeloceDesktopIcons.SkipNext, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                            }
+                            IconButton(onClick = { PlayerState.cycleRepeatMode() }) {
+                                Icon(VeloceDesktopIcons.Repeat, contentDescription = null, tint = if (PlayerState.repeatMode != RepeatMode.OFF) themeState.accentColor else Color.White.copy(alpha = 0.78f), modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+
+                    // Right Column (0.54f): Rounded Stage Card with Lyrics | Queue Tabs & MV Badge (1:1 Android Tablet)
+                    Column(
+                        modifier =
+                            Modifier
+                                .weight(0.54f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(panelCorner))
+                                .veloceSurface(shape = RoundedCornerShape(panelCorner), elevated = true, state = themeState)
+                                .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf(
+                                Triple(1, stringResource(Res.string.veloce_tab_lyrics), VeloceDesktopIcons.Lyrics),
+                                Triple(0, stringResource(Res.string.veloce_tab_queue), VeloceDesktopIcons.Queue),
+                            ).forEach { (idx, label, icon) ->
+                                val sel = stageTab == idx
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .clip(CircleShape)
+                                            .background(if (sel) themeState.accentColor.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.30f))
+                                            .border(1.dp, if (sel) themeState.accentColor.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.12f), CircleShape)
+                                            .clickable { stageTab = idx }
+                                            .padding(vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(icon, contentDescription = null, tint = if (sel) themeState.accentColor else Color.White.copy(alpha = 0.75f), modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (sel) themeState.accentColor else Color.White.copy(alpha = 0.82f))
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color.White.copy(alpha = 0.06f)),
+                        ) {
+                            if (stageTab == 1) {
+                                VeloceDesktopLyricsView(
+                                    entries = LyricsState.currentLyricsEntries,
+                                    isLoading = LyricsState.isLyricsLoading,
+                                    positionMs = positionMs,
+                                    isPlaying = isPlaying,
+                                    themeState = themeState,
+                                    onSeekTo = { PlayerState.seekToPosition(it) },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                if (showVideo || LyricsState.mvLyricsRetimed) {
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .align(Alignment.TopStart)
+                                                .padding(12.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.Black.copy(alpha = 0.45f))
+                                                .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Icon(VeloceDesktopIcons.Video, contentDescription = null, tint = themeState.accentColor, modifier = Modifier.size(12.dp))
+                                        Text("MV", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    }
+                                }
+                            } else {
+                                LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    itemsIndexed(queue, key = { idx, item -> "fsq_${idx}_${item.id}" }) { idx, item ->
+                                        val active = idx == currentIndex
+                                        Row(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(if (active) themeState.accentColor.copy(alpha = 0.24f) else Color.Transparent)
+                                                    .clickable { PlayerState.playTrack(item) }
+                                                    .padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            AsyncImage(model = item.displayThumbnailUrl, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.size(42.dp).clip(RoundedCornerShape(8.dp)))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(item.title, color = if (active) themeState.accentColor else Color.White, fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(item.artists.joinToString(", ") { it.name }, color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Clean / Focus Mode ("Sade") — Centered Visual Stage
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     when {
-                        showVideo -> Box(modifier = Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black)) { VideoRenderer(Modifier.fillMaxSize(), ContentScale.Fit) }
+                        showVideo ->
+                            Box(modifier = Modifier.fillMaxWidth(0.68f).aspectRatio(16f / 9f).clip(RoundedCornerShape(cardCorner)).background(Color.Black)) {
+                                VideoRenderer(Modifier.fillMaxSize(), ContentScale.Fit)
+                            }
                         scene == VeloceFullscreenVisualScene.VINYL_TURNTABLE ->
                             VeloceDesktopVinylTurntable(
                                 artworkUrl = song.displayThumbnailUrl,
                                 title = song.title,
-                                size = 320.dp,
+                                size = 340.dp,
                                 isPlaying = isPlaying,
                                 rotationAngle = spinAngle,
                                 accentColor = themeState.accentColor,
@@ -1549,8 +2320,8 @@ private fun VeloceDesktopFullscreenStage(
                             VeloceDesktopRetroCassette(
                                 artworkUrl = song.displayThumbnailUrl,
                                 title = song.title,
-                                width = 380.dp,
-                                height = 240.dp,
+                                width = 420.dp,
+                                height = 264.dp,
                                 isPlaying = isPlaying,
                                 rotationAngle = spinAngle,
                                 accentColor = themeState.accentColor,
@@ -1560,39 +2331,30 @@ private fun VeloceDesktopFullscreenStage(
                                 model = song.displayThumbnailUrl,
                                 contentDescription = song.title,
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(320.dp).shadow(24.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)),
+                                modifier = Modifier.size(340.dp).shadow(28.dp, RoundedCornerShape(cardCorner)).clip(RoundedCornerShape(cardCorner)),
                             )
                     }
-                }
-                VeloceDesktopLyricsView(
-                    entries = LyricsState.currentLyricsEntries,
-                    isLoading = LyricsState.isLyricsLoading,
-                    positionMs = positionMs,
-                    isPlaying = isPlaying,
-                    themeState = themeState,
-                    onSeekTo = { PlayerState.seekToPosition(it) },
-                    modifier = Modifier.weight(0.55f).fillMaxHeight(),
-                )
-            }
-
-            // Bottom Minimal Seek & Transport
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${song.title} — ${song.artists.joinToString(", ") { it.name }}", color = Color.White, fontWeight = FontWeight.Bold)
-                VeloceDesktopSeekBar(
-                    progress = progress,
-                    accentColor = themeState.accentColor,
-                    seekBarStyle = settings.veloceSeekBarStyle,
-                    gradientMode = settings.veloceSeekBarGradientMode,
-                    shimmerEnabled = settings.veloceSeekBarShimmer,
-                    onSeek = { PlayerState.seekTo(it) },
-                    modifier = Modifier.fillMaxWidth(0.65f),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { PlayerState.skipPrevious() }) { Icon(VeloceDesktopIcons.SkipPrevious, contentDescription = null, tint = Color.White) }
-                    Box(modifier = Modifier.size(48.dp).clip(CircleShape).background(themeState.accentColor).clickable { PlayerState.togglePlay() }, contentAlignment = Alignment.Center) {
-                        Icon(if (isPlaying) VeloceDesktopIcons.Pause else VeloceDesktopIcons.Play, contentDescription = null, tint = themeState.onAccentColor)
+                    Spacer(Modifier.height(22.dp))
+                    Text(song.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Color.White)
+                    Text(song.artists.joinToString(", ") { it.name }, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
+                    Spacer(Modifier.height(16.dp))
+                    VeloceDesktopSeekBar(
+                        progress = progress,
+                        accentColor = themeState.accentColor,
+                        seekBarStyle = settings.veloceSeekBarStyle,
+                        gradientMode = settings.veloceSeekBarGradientMode,
+                        shimmerEnabled = settings.veloceSeekBarShimmer,
+                        onSeek = { PlayerState.seekTo(it) },
+                        modifier = Modifier.fillMaxWidth(0.56f),
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { PlayerState.skipPrevious() }) { Icon(VeloceDesktopIcons.SkipPrevious, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp)) }
+                        Box(modifier = Modifier.size(58.dp).clip(CircleShape).background(Color.White).clickable { PlayerState.togglePlay() }, contentAlignment = Alignment.Center) {
+                            Icon(if (isPlaying) VeloceDesktopIcons.Pause else VeloceDesktopIcons.Play, contentDescription = null, tint = Color(0xFF0A0D12), modifier = Modifier.size(28.dp))
+                        }
+                        IconButton(onClick = { PlayerState.skipNext() }) { Icon(VeloceDesktopIcons.SkipNext, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp)) }
                     }
-                    IconButton(onClick = { PlayerState.skipNext() }) { Icon(VeloceDesktopIcons.SkipNext, contentDescription = null, tint = Color.White) }
                 }
             }
         }
